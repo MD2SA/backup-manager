@@ -29,17 +29,18 @@ func runRecover(args []string) {
 }
 
 type recoverS3Flags struct {
-	bucket       string
-	region       string
-	key          string
-	prefix       string
-	profileID    string
-	endpoint     string
-	accessKey    string
-	secretKey    string
-	sessionToken string
-	pathStyle    bool
-	useSSL       bool
+	bucket                   string
+	region                   string
+	key                      string
+	prefix                   string
+	profileID                string
+	endpoint                 string
+	accessKey                string
+	secretKey                string
+	sessionToken             string
+	useAWSDefaultCredentials bool
+	pathStyle                bool
+	useSSL                   bool
 }
 
 func registerRecoverS3Flags(fs *flag.FlagSet, opts *recoverS3Flags) {
@@ -52,23 +53,43 @@ func registerRecoverS3Flags(fs *flag.FlagSet, opts *recoverS3Flags) {
 	fs.StringVar(&opts.accessKey, "s3-access-key", envOr("AWS_ACCESS_KEY_ID", ""), "S3 access key (or AWS_ACCESS_KEY_ID)")
 	fs.StringVar(&opts.secretKey, "s3-secret-key", envOr("AWS_SECRET_ACCESS_KEY", ""), "S3 secret key (or AWS_SECRET_ACCESS_KEY)")
 	fs.StringVar(&opts.sessionToken, "s3-session-token", envOr("AWS_SESSION_TOKEN", ""), "S3 session token (or AWS_SESSION_TOKEN)")
+	fs.BoolVar(&opts.useAWSDefaultCredentials, "s3-use-aws-default-credentials", false, "use the AWS SDK default credential chain instead of static S3 keys")
 	fs.BoolVar(&opts.pathStyle, "s3-path-style", false, "use path-style S3 addressing")
 	fs.BoolVar(&opts.useSSL, "s3-use-ssl", true, "use https when the endpoint has no scheme")
 }
 
 func (f recoverS3Flags) options() recovery.S3Options {
-	return recovery.S3Options{
-		Bucket:       f.bucket,
-		Region:       f.region,
-		Key:          f.key,
-		Prefix:       f.prefix,
-		Endpoint:     f.endpoint,
-		AccessKey:    f.accessKey,
-		SecretKey:    f.secretKey,
-		SessionToken: f.sessionToken,
-		PathStyle:    f.pathStyle,
-		UseSSL:       f.useSSL,
+	opts := recovery.S3Options{
+		Bucket:                   f.bucket,
+		Region:                   f.region,
+		Key:                      f.key,
+		Prefix:                   f.prefix,
+		Endpoint:                 f.endpoint,
+		UseAWSDefaultCredentials: f.useAWSDefaultCredentials,
+		PathStyle:                f.pathStyle,
+		UseSSL:                   f.useSSL,
 	}
+	if !f.useAWSDefaultCredentials {
+		opts.AccessKey = f.accessKey
+		opts.SecretKey = f.secretKey
+		opts.SessionToken = f.sessionToken
+	}
+	return opts
+}
+
+// rejectExplicitS3Credentials prevents combining the AWS default credential
+// mode with explicitly passed static credential flags. Environment variables
+// are allowed because they are an input to the default chain.
+func rejectExplicitS3Credentials(fs *flag.FlagSet, useAWSDefaultCredentials bool) {
+	if !useAWSDefaultCredentials {
+		return
+	}
+	fs.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "s3-access-key", "s3-secret-key", "s3-session-token":
+			fatal("--s3-use-aws-default-credentials cannot be combined with --%s", f.Name)
+		}
+	})
 }
 
 func recoverMetadata(args []string) {
@@ -85,6 +106,7 @@ func recoverMetadata(args []string) {
 	var s3Opts recoverS3Flags
 	registerRecoverS3Flags(fs, &s3Opts)
 	_ = fs.Parse(args)
+	rejectExplicitS3Credentials(fs, s3Opts.useAWSDefaultCredentials)
 
 	cfg, err := config.LoadLenient(*configPath)
 	if err != nil {

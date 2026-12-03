@@ -10,11 +10,39 @@ func TestNewProviderS3DefaultCredentials(t *testing.T) {
 	t.Setenv("AWS_REGION", "us-east-1")
 
 	_, err := NewProvider(context.Background(), "s3", map[string]interface{}{
+		"region":                      "us-east-1",
+		"bucket":                      "backups",
+		"use_aws_default_credentials": true,
+	}, t.TempDir())
+	if err != nil {
+		t.Fatalf("expected explicit AWS default credential mode to be accepted: %v", err)
+	}
+}
+
+func TestNewProviderS3RejectsImplicitDefaultCredentials(t *testing.T) {
+	t.Setenv("AWS_EC2_METADATA_DISABLED", "true")
+
+	_, err := NewProvider(context.Background(), "s3", map[string]interface{}{
 		"region": "us-east-1",
 		"bucket": "backups",
 	}, t.TempDir())
-	if err != nil {
-		t.Fatalf("expected default credential chain to be accepted: %v", err)
+	if err == nil {
+		t.Fatal("expected missing credentials or explicit AWS default mode error")
+	}
+}
+
+func TestNewProviderS3RejectsDefaultCredentialsWithKeys(t *testing.T) {
+	t.Setenv("AWS_EC2_METADATA_DISABLED", "true")
+
+	_, err := NewProvider(context.Background(), "s3", map[string]interface{}{
+		"region":                      "us-east-1",
+		"bucket":                      "backups",
+		"use_aws_default_credentials": true,
+		"access_key":                  "access",
+		"secret_key":                  "secret",
+	}, t.TempDir())
+	if err == nil {
+		t.Fatal("expected static credentials to be rejected in AWS default mode")
 	}
 }
 

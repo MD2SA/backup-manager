@@ -18,6 +18,7 @@ func NewProvider(ctx context.Context, pType string, config map[string]interface{
 		accessKey, _ := config["access_key"].(string)
 		secretKey, _ := config["secret_key"].(string)
 		sessionToken, _ := config["session_token"].(string)
+		useAWSDefaultCredentials, _ := config["use_aws_default_credentials"].(bool)
 		endpoint, _ := config["endpoint"].(string)
 		forcePathStyle, _ := config["force_path_style"].(bool)
 		useSSL := true
@@ -30,14 +31,15 @@ func NewProvider(ctx context.Context, pType string, config map[string]interface{
 		}
 
 		return s3.New(ctx, s3.Options{
-			Region:         region,
-			Bucket:         bucket,
-			AccessKey:      accessKey,
-			SecretKey:      secretKey,
-			SessionToken:   sessionToken,
-			Endpoint:       endpoint,
-			ForcePathStyle: forcePathStyle,
-			UseSSL:         useSSL,
+			Region:                   region,
+			Bucket:                   bucket,
+			AccessKey:                accessKey,
+			SecretKey:                secretKey,
+			SessionToken:             sessionToken,
+			UseAWSDefaultCredentials: useAWSDefaultCredentials,
+			Endpoint:                 endpoint,
+			ForcePathStyle:           forcePathStyle,
+			UseSSL:                   useSSL,
 		})
 	default:
 		return nil, fmt.Errorf("unknown storage type: %s", pType)

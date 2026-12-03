@@ -23,24 +23,26 @@ func TestNormalizeEndpoint(t *testing.T) {
 
 func TestStaticCredentials(t *testing.T) {
 	tests := []struct {
-		name         string
-		accessKey    string
-		secretKey    string
-		sessionToken string
-		wantStatic   bool
-		wantErr      bool
+		name       string
+		opts       Options
+		wantStatic bool
+		wantErr    bool
 	}{
-		{name: "default chain", wantStatic: false},
-		{name: "static keys", accessKey: "a", secretKey: "s", wantStatic: true},
-		{name: "temporary static keys", accessKey: "a", secretKey: "s", sessionToken: "t", wantStatic: true},
-		{name: "access key only", accessKey: "a", wantErr: true},
-		{name: "secret key only", secretKey: "s", wantErr: true},
-		{name: "session token only", sessionToken: "t", wantErr: true},
+		{name: "aws default credentials", opts: Options{UseAWSDefaultCredentials: true}, wantStatic: false},
+		{name: "static keys", opts: Options{AccessKey: "a", SecretKey: "s"}, wantStatic: true},
+		{name: "temporary static keys", opts: Options{AccessKey: "a", SecretKey: "s", SessionToken: "t"}, wantStatic: true},
+		{name: "no keys without explicit mode", opts: Options{}, wantErr: true},
+		{name: "access key only", opts: Options{AccessKey: "a"}, wantErr: true},
+		{name: "secret key only", opts: Options{SecretKey: "s"}, wantErr: true},
+		{name: "session token only", opts: Options{SessionToken: "t"}, wantErr: true},
+		{name: "aws default credentials with access key", opts: Options{UseAWSDefaultCredentials: true, AccessKey: "a"}, wantErr: true},
+		{name: "aws default credentials with secret key", opts: Options{UseAWSDefaultCredentials: true, SecretKey: "s"}, wantErr: true},
+		{name: "aws default credentials with session token", opts: Options{UseAWSDefaultCredentials: true, SessionToken: "t"}, wantErr: true},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			gotStatic, err := staticCredentials(tt.accessKey, tt.secretKey, tt.sessionToken)
+			gotStatic, err := staticCredentials(tt.opts)
 			if tt.wantErr {
 				if err == nil {
 					t.Fatal("expected error")

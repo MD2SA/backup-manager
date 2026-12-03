@@ -39,11 +39,14 @@ func (r *StorageProviderRequest) Validate() error {
 		if err := v.Struct(cfg); err != nil {
 			return err
 		}
-		if (cfg.AccessKey == "") != (cfg.SecretKey == "") {
-			return fmt.Errorf("s3 storage requires both access_key and secret_key, or neither to use the default AWS credential chain")
+		if cfg.UseAWSDefaultCredentials {
+			if cfg.AccessKey != "" || cfg.SecretKey != "" || cfg.SessionToken != "" {
+				return fmt.Errorf("s3 storage use_aws_default_credentials requires access_key, secret_key and session_token to be empty")
+			}
+			return nil
 		}
-		if cfg.SessionToken != "" && cfg.AccessKey == "" {
-			return fmt.Errorf("s3 storage session_token requires access_key and secret_key")
+		if cfg.AccessKey == "" || cfg.SecretKey == "" {
+			return fmt.Errorf("s3 storage requires both access_key and secret_key, or set use_aws_default_credentials=true for AWS roles/SSO")
 		}
 		return nil
 	default:

@@ -287,14 +287,15 @@ func newS3Provider(ctx context.Context, opts S3Options) (storage.StorageProvider
 		return nil, fmt.Errorf("--s3-bucket is required when --s3-key is not provided")
 	}
 	return s3.New(ctx, s3.Options{
-		Region:         opts.Region,
-		Bucket:         opts.Bucket,
-		AccessKey:      opts.AccessKey,
-		SecretKey:      opts.SecretKey,
-		SessionToken:   opts.SessionToken,
-		Endpoint:       opts.Endpoint,
-		ForcePathStyle: opts.PathStyle,
-		UseSSL:         opts.UseSSL,
+		Region:                   opts.Region,
+		Bucket:                   opts.Bucket,
+		AccessKey:                opts.AccessKey,
+		SecretKey:                opts.SecretKey,
+		SessionToken:             opts.SessionToken,
+		UseAWSDefaultCredentials: opts.UseAWSDefaultCredentials,
+		Endpoint:                 opts.Endpoint,
+		ForcePathStyle:           opts.PathStyle,
+		UseSSL:                   opts.UseSSL,
 	})
 }
 

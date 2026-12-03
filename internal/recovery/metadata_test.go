@@ -276,14 +276,30 @@ func TestNewS3ProviderValidation(t *testing.T) {
 	if _, err := newS3Provider(context.Background(), S3Options{}); err == nil {
 		t.Fatal("expected missing bucket error")
 	}
-	if _, err := newS3Provider(context.Background(), S3Options{Bucket: "b", Region: "us-east-1"}); err != nil {
-		t.Fatalf("expected default credential chain to be accepted: %v", err)
+	if _, err := newS3Provider(context.Background(), S3Options{Bucket: "b", Region: "us-east-1"}); err == nil {
+		t.Fatal("expected missing credentials error without the explicit AWS default mode")
+	}
+	if _, err := newS3Provider(context.Background(), S3Options{
+		Bucket:                   "b",
+		Region:                   "us-east-1",
+		UseAWSDefaultCredentials: true,
+	}); err != nil {
+		t.Fatalf("expected explicit AWS default credential mode to be accepted: %v", err)
+	}
+	if _, err := newS3Provider(context.Background(), S3Options{
+		Bucket:    "b",
+		Region:    "us-east-1",
+		AccessKey: "a",
+		SecretKey: "s",
+	}); err != nil {
+		t.Fatalf("expected static credentials to be accepted: %v", err)
 	}
 
 	for _, opts := range []S3Options{
 		{Bucket: "b", Region: "us-east-1", AccessKey: "a"},
 		{Bucket: "b", Region: "us-east-1", SecretKey: "s"},
 		{Bucket: "b", Region: "us-east-1", SessionToken: "t"},
+		{Bucket: "b", Region: "us-east-1", UseAWSDefaultCredentials: true, AccessKey: "a"},
 	} {
 		if _, err := newS3Provider(context.Background(), opts); err == nil {
 			t.Fatalf("expected credential validation error for %+v", opts)

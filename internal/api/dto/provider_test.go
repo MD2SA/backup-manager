@@ -104,12 +104,17 @@ func TestStorageProviderRequest_ValidateS3Credentials(t *testing.T) {
 			cfg:  S3Config{Region: "us-east-1", Bucket: "b", AccessKey: "a", SecretKey: "s"},
 		},
 		{
-			name: "default credential chain",
-			cfg:  S3Config{Region: "us-east-1", Bucket: "b"},
-		},
-		{
 			name: "temporary static keys",
 			cfg:  S3Config{Region: "us-east-1", Bucket: "b", AccessKey: "a", SecretKey: "s", SessionToken: "t"},
+		},
+		{
+			name: "aws default credentials",
+			cfg:  S3Config{Region: "us-east-1", Bucket: "b", UseAWSDefaultCredentials: true},
+		},
+		{
+			name:    "no keys without explicit mode",
+			cfg:     S3Config{Region: "us-east-1", Bucket: "b"},
+			wantErr: true,
 		},
 		{
 			name:    "access key only",
@@ -124,6 +129,26 @@ func TestStorageProviderRequest_ValidateS3Credentials(t *testing.T) {
 		{
 			name:    "session token only",
 			cfg:     S3Config{Region: "us-east-1", Bucket: "b", SessionToken: "t"},
+			wantErr: true,
+		},
+		{
+			name:    "aws default credentials with access key",
+			cfg:     S3Config{Region: "us-east-1", Bucket: "b", UseAWSDefaultCredentials: true, AccessKey: "a"},
+			wantErr: true,
+		},
+		{
+			name:    "aws default credentials with secret key",
+			cfg:     S3Config{Region: "us-east-1", Bucket: "b", UseAWSDefaultCredentials: true, SecretKey: "s"},
+			wantErr: true,
+		},
+		{
+			name:    "aws default credentials with session token",
+			cfg:     S3Config{Region: "us-east-1", Bucket: "b", UseAWSDefaultCredentials: true, SessionToken: "t"},
+			wantErr: true,
+		},
+		{
+			name:    "aws default credentials with static keys",
+			cfg:     S3Config{Region: "us-east-1", Bucket: "b", UseAWSDefaultCredentials: true, AccessKey: "a", SecretKey: "s"},
 			wantErr: true,
 		},
 	}

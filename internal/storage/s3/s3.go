@@ -17,14 +17,15 @@ import (
 )
 
 type Options struct {
-	Region         string
-	Bucket         string
-	AccessKey      string
-	SecretKey      string
-	SessionToken   string
-	Endpoint       string
-	ForcePathStyle bool
-	UseSSL         bool
+	Region                   string
+	Bucket                   string
+	AccessKey                string
+	SecretKey                string
+	SessionToken             string
+	UseAWSDefaultCredentials bool
+	Endpoint                 string
+	ForcePathStyle           bool
+	UseSSL                   bool
 }
 
 type S3Provider struct {
@@ -33,7 +34,7 @@ type S3Provider struct {
 }
 
 func New(ctx context.Context, opts Options) (*S3Provider, error) {
-	useStatic, err := staticCredentials(opts.AccessKey, opts.SecretKey, opts.SessionToken)
+	useStatic, err := staticCredentials(opts)
 	if err != nil {
 		return nil, err
 	}
@@ -66,15 +67,17 @@ func New(ctx context.Context, opts Options) (*S3Provider, error) {
 }
 
 // staticCredentials reports whether the options select static credentials.
-// Both keys must be present together. Leaving both empty selects the AWS SDK
-// default credential chain (environment, shared config, container or instance
-// role) instead.
-func staticCredentials(accessKey, secretKey, sessionToken string) (bool, error) {
-	if accessKey == "" && secretKey == "" && sessionToken == "" {
+// The AWS default credential chain is explicit opt-in and cannot be combined
+// with static keys or a session token.
+func staticCredentials(opts Options) (bool, error) {
+	if opts.UseAWSDefaultCredentials {
+		if opts.AccessKey != "" || opts.SecretKey != "" || opts.SessionToken != "" {
+			return false, fmt.Errorf("s3 use_aws_default_credentials cannot be combined with access_key, secret_key or session_token")
+		}
 		return false, nil
 	}
-	if accessKey == "" || secretKey == "" {
-		return false, fmt.Errorf("s3 access_key and secret_key must be provided together, or both omitted to use the default AWS credential chain")
+	if opts.AccessKey == "" || opts.SecretKey == "" {
+		return false, fmt.Errorf("s3 access_key and secret_key are required unless use_aws_default_credentials is set")
 	}
 	return true, nil
 }
