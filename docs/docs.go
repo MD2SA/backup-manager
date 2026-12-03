@@ -1324,7 +1324,7 @@ const docTemplate = `{
         },
         "/storage-providers": {
             "get": {
-                "description": "Get a list of all configured storage providers.\nThe 'config' field varies by 'type':\n- 'local': Use {\"path\": \"/tmp/backups\"} to define the base directory on the server.\n- 's3': Use {\"region\": \"us-east-1\", \"bucket\": \"my-backups\", \"access_key\": \"...\", \"secret_key\": \"...\", \"session_token\": \"...\", \"endpoint\": \"https://minio:9000\", \"force_path_style\": true, \"use_ssl\": true} for AWS S3 or compatible storage. Omit both 'access_key' and 'secret_key' to use the AWS default credential chain (IAM roles, IRSA, SSO or environment credentials).",
+                "description": "Get a list of all configured storage providers.\nThe 'config' field varies by 'type':\n- 'local': Use {\"path\": \"/tmp/backups\"} to define the base directory on the server.\n- 's3': Use {\"region\": \"us-east-1\", \"bucket\": \"my-backups\", \"access_key\": \"...\", \"secret_key\": \"...\", \"session_token\": \"...\", \"endpoint\": \"https://minio:9000\", \"force_path_style\": true, \"use_ssl\": true} for AWS S3 or compatible storage. Set \"use_aws_default_credentials\": true, with no keys, to use the AWS SDK default credential chain (IAM roles, IRSA, SSO or environment credentials).",
                 "produces": [
                     "application/json"
                 ],
@@ -1368,7 +1368,7 @@ const docTemplate = `{
                 }
             },
             "post": {
-                "description": "Configure a new storage destination for backups.\nYou must specify a 'type' and its corresponding 'config' object:\n- 'local': Base directory for storing backups locally. Requires 'path'.\n- 's3': AWS S3 or compatible storage. Requires 'region' and 'bucket'. Provide 'access_key' and 'secret_key' together, optionally with 'session_token', or omit both keys to use the AWS default credential chain.",
+                "description": "Configure a new storage destination for backups.\nYou must specify a 'type' and its corresponding 'config' object:\n- 'local': Base directory for storing backups locally. Requires 'path'.\n- 's3': AWS S3 or compatible storage. Requires 'region' and 'bucket'. Provide 'access_key' and 'secret_key' together, optionally with 'session_token'. For AWS IAM roles, IRSA or SSO set 'use_aws_default_credentials' to true and provide no keys.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1414,7 +1414,7 @@ const docTemplate = `{
         },
         "/storage-providers/{id}": {
             "put": {
-                "description": "Update a storage provider's configuration by ID.\nEnsure the 'config' object matches the 'type':\n- 'local': {\"path\": \"/tmp/backups\"}\n- 's3': {\"region\": \"us-east-1\", \"bucket\": \"my-backups\", \"access_key\": \"...\", \"secret_key\": \"...\", \"session_token\": \"...\", \"endpoint\": \"https://minio:9000\", \"force_path_style\": true, \"use_ssl\": true}. Omit both keys to use the AWS default credential chain.",
+                "description": "Update a storage provider's configuration by ID.\nEnsure the 'config' object matches the 'type':\n- 'local': {\"path\": \"/tmp/backups\"}\n- 's3': {\"region\": \"us-east-1\", \"bucket\": \"my-backups\", \"access_key\": \"...\", \"secret_key\": \"...\", \"session_token\": \"...\", \"endpoint\": \"https://minio:9000\", \"force_path_style\": true, \"use_ssl\": true}. Set \"use_aws_default_credentials\": true with no keys for AWS IAM roles, IRSA or SSO.",
                 "consumes": [
                     "application/json"
                 ],

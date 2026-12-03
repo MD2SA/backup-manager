@@ -283,8 +283,7 @@ cleared and a future overdue state notifies again.
 ## S3-compatible storage
 
 When creating an S3 storage provider through the API, the `config` object
-supports custom endpoints and path-style access. Static access keys are
-optional:
+supports custom endpoints and path-style access:
 
 ```json
 {
@@ -305,26 +304,54 @@ S3-compatible services.
 
 ### S3 credential modes
 
-The provider supports two credential modes:
+The provider supports two explicit credential modes.
 
-1. **Static keys.** Set both `access_key` and `secret_key`. If the credentials
-   are temporary, also set `session_token`.
-2. **AWS default credential chain.** Omit `access_key`, `secret_key` and
-   `session_token`:
+#### Static keys (any S3-compatible service)
 
-   ```json
-   {
-     "region": "us-east-1",
-     "bucket": "backups"
-   }
-   ```
+Set both `access_key` and `secret_key`. If the credentials are temporary, also
+set `session_token`:
 
-   The AWS SDK then resolves credentials from the environment, the shared
-   config/SSO profile, container credentials, an EC2 instance profile or EKS
-   IRSA. This avoids storing long-lived keys in the provider configuration.
+```json
+{
+  "region": "us-east-1",
+  "bucket": "backups",
+  "access_key": "...",
+  "secret_key": "...",
+  "session_token": "..."
+}
+```
 
-Providing only one of `access_key` and `secret_key` is rejected, as is a
-`session_token` without both keys. `region` and `bucket` are always required.
+Use this mode for MinIO, Cloudflare R2, Backblaze B2, Wasabi and any other
+S3-compatible service.
+
+#### AWS default credential chain (AWS-specific)
+
+Set `use_aws_default_credentials` to `true` and do **not** set `access_key`,
+`secret_key` or `session_token`:
+
+```json
+{
+  "region": "us-east-1",
+  "bucket": "backups",
+  "use_aws_default_credentials": true
+}
+```
+
+The AWS SDK then resolves credentials from the environment, the shared
+config/SSO profile, container credentials, an EC2 instance profile or EKS IRSA.
+This avoids storing long-lived keys in the provider configuration. It is
+intended for AWS-managed environments; non-AWS S3-compatible services should use
+static keys.
+
+Validation rules:
+
+- No flag and no keys is rejected.
+- Only one of `access_key` and `secret_key` is rejected.
+- `session_token` without both static keys is rejected.
+- `use_aws_default_credentials: true` combined with any static key or session
+  token is rejected.
+
+`region` and `bucket` are always required.
 
 `session_token`, `access_key` and `secret_key` are masked in API responses. When
 updating a provider, send the `********` placeholder for values you want to keep.
@@ -587,18 +614,24 @@ backup-manager recover metadata --config ... --file snapshot.dump.age
 backup-manager recover metadata --config ... --file snapshot.dump.age --dry-run
 backup-manager recover metadata --config ... --file snapshot.dump.age --replace
 
-# Directly from S3/S3-compatible storage
+# Directly from S3/S3-compatible storage with static keys
 backup-manager recover metadata --config ... \
   --s3-bucket my-backups --s3-prefix meta/ \
   --s3-access-key ... --s3-secret-key ... --s3-session-token ...
+
+# From AWS S3 using the AWS default credential chain
+backup-manager recover metadata --config ... \
+  --s3-bucket my-backups --s3-prefix meta/ \
+  --s3-use-aws-default-credentials
 ```
 
 S3 flags may also come from `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`,
-`AWS_SESSION_TOKEN`, `AWS_REGION` and `AWS_ENDPOINT_URL`. Omit the access key and
-secret key to use the AWS default credential chain. For MinIO or R2 add
-`--s3-endpoint`, `--s3-path-style` and, for plain HTTP, `--s3-use-ssl=false`.
-Prefer environment variables over command-line keys, which are visible in the
-process list.
+`AWS_SESSION_TOKEN`, `AWS_REGION` and `AWS_ENDPOINT_URL`. Use
+`--s3-use-aws-default-credentials` for AWS IAM roles, IRSA or SSO; it cannot be
+combined with explicit `--s3-access-key`, `--s3-secret-key` or
+`--s3-session-token` flags. For MinIO or R2 add `--s3-endpoint`,
+`--s3-path-style` and, for plain HTTP, `--s3-use-ssl=false`. Prefer environment
+variables over command-line keys, which are visible in the process list.
 
 Supported formats are auto-detected: age (current), legacy `enc_v1`, and
 plaintext. Age snapshots require `METADATA_BACKUP_PASSPHRASE` or

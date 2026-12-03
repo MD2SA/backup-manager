@@ -150,11 +150,11 @@ gone, but the off-host recovery kit and remote backups survived.
      --s3-session-token "$AWS_SESSION_TOKEN"
    ```
 
-   Omit the access key, secret key and session token to use the AWS default
-   credential chain (IAM role, IRSA, container credentials or SSO). Use
-   `--dry-run` first to validate the snapshot. Use `--profile-id` when you know
-   which profile's snapshot you want. Local installs can omit the S3 flags (the
-   command searches `<storage.path>/meta/` and
+   To use an AWS IAM role, IRSA, container credentials or SSO instead of static
+   keys, pass `--s3-use-aws-default-credentials` and omit the three static
+   credential flags. Use `--dry-run` first to validate the snapshot. Use
+   `--profile-id` when you know which profile's snapshot you want. Local installs
+   can omit the S3 flags (the command searches `<storage.path>/meta/` and
    `<storage.path>/metadata/`) or pass `--file`.
 
 3. Restore the data into an empty target database:
