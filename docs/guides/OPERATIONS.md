@@ -146,13 +146,16 @@ gone, but the off-host recovery kit and remote backups survived.
    backup-manager recover metadata --config /etc/backup-manager/config.yaml \
      --s3-bucket my-backups --s3-prefix meta/ \
      --s3-access-key "$AWS_ACCESS_KEY_ID" \
-     --s3-secret-key "$AWS_SECRET_ACCESS_KEY"
+     --s3-secret-key "$AWS_SECRET_ACCESS_KEY" \
+     --s3-session-token "$AWS_SESSION_TOKEN"
    ```
 
-   Use `--dry-run` first to validate the snapshot. Use `--profile-id` when you
-   know which profile's snapshot you want. Local installs can omit the S3 flags
-   (the command searches `<storage.path>/meta/` and `<storage.path>/metadata/`)
-   or pass `--file`.
+   Omit the access key, secret key and session token to use the AWS default
+   credential chain (IAM role, IRSA, container credentials or SSO). Use
+   `--dry-run` first to validate the snapshot. Use `--profile-id` when you know
+   which profile's snapshot you want. Local installs can omit the S3 flags (the
+   command searches `<storage.path>/meta/` and
+   `<storage.path>/metadata/`) or pass `--file`.
 
 3. Restore the data into an empty target database:
 

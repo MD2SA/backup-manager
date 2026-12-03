@@ -210,7 +210,7 @@ it when reporting issues.
 
 ### Provider Secrets
 
-Storage provider (`secret_key`, `access_key`) and notification provider
-(`webhook_url`) values are **masked** in API responses. When updating a provider,
-send the masked placeholder (`********`) in fields you want unchanged; the stored
-value is preserved.
+Storage provider (`secret_key`, `access_key`, `session_token`) and notification
+provider (`webhook_url`) values are **masked** in API responses. When updating a
+provider, send the masked placeholder (`********`) in fields you want unchanged;
+the stored value is preserved.

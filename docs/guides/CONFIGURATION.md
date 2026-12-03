@@ -283,7 +283,8 @@ cleared and a future overdue state notifies again.
 ## S3-compatible storage
 
 When creating an S3 storage provider through the API, the `config` object
-supports custom endpoints and path-style access:
+supports custom endpoints and path-style access. Static access keys are
+optional:
 
 ```json
 {
@@ -291,6 +292,7 @@ supports custom endpoints and path-style access:
   "bucket": "backups",
   "access_key": "...",
   "secret_key": "...",
+  "session_token": "...",
   "endpoint": "https://minio.example.com:9000",
   "force_path_style": true,
   "use_ssl": true
@@ -300,6 +302,32 @@ supports custom endpoints and path-style access:
 `endpoint` may include the scheme; otherwise `use_ssl` decides between
 `https://` and `http://`. This supports AWS S3, MinIO, Cloudflare R2 and other
 S3-compatible services.
+
+### S3 credential modes
+
+The provider supports two credential modes:
+
+1. **Static keys.** Set both `access_key` and `secret_key`. If the credentials
+   are temporary, also set `session_token`.
+2. **AWS default credential chain.** Omit `access_key`, `secret_key` and
+   `session_token`:
+
+   ```json
+   {
+     "region": "us-east-1",
+     "bucket": "backups"
+   }
+   ```
+
+   The AWS SDK then resolves credentials from the environment, the shared
+   config/SSO profile, container credentials, an EC2 instance profile or EKS
+   IRSA. This avoids storing long-lived keys in the provider configuration.
+
+Providing only one of `access_key` and `secret_key` is rejected, as is a
+`session_token` without both keys. `region` and `bucket` are always required.
+
+`session_token`, `access_key` and `secret_key` are masked in API responses. When
+updating a provider, send the `********` placeholder for values you want to keep.
 
 ## Restore behavior
 
@@ -562,13 +590,15 @@ backup-manager recover metadata --config ... --file snapshot.dump.age --replace
 # Directly from S3/S3-compatible storage
 backup-manager recover metadata --config ... \
   --s3-bucket my-backups --s3-prefix meta/ \
-  --s3-access-key ... --s3-secret-key ...
+  --s3-access-key ... --s3-secret-key ... --s3-session-token ...
 ```
 
 S3 flags may also come from `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`,
-`AWS_REGION` and `AWS_ENDPOINT_URL`. For MinIO or R2 add `--s3-endpoint`,
-`--s3-path-style` and, for plain HTTP, `--s3-use-ssl=false`. Prefer environment
-variables over command-line keys, which are visible in the process list.
+`AWS_SESSION_TOKEN`, `AWS_REGION` and `AWS_ENDPOINT_URL`. Omit the access key and
+secret key to use the AWS default credential chain. For MinIO or R2 add
+`--s3-endpoint`, `--s3-path-style` and, for plain HTTP, `--s3-use-ssl=false`.
+Prefer environment variables over command-line keys, which are visible in the
+process list.
 
 Supported formats are auto-detected: age (current), legacy `enc_v1`, and
 plaintext. Age snapshots require `METADATA_BACKUP_PASSPHRASE` or

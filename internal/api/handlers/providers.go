@@ -22,7 +22,7 @@ type ProviderHandler struct {
 // @Description Get a list of all configured storage providers.
 // @Description The 'config' field varies by 'type':
 // @Description - 'local': Use {"path": "/tmp/backups"} to define the base directory on the server.
-// @Description - 's3': Use {"region": "us-east-1", "bucket": "my-backups", "access_key": "...", "secret_key": "...", "endpoint": "https://minio:9000", "force_path_style": true, "use_ssl": true} for AWS S3 or compatible storage.
+// @Description - 's3': Use {"region": "us-east-1", "bucket": "my-backups", "access_key": "...", "secret_key": "...", "session_token": "...", "endpoint": "https://minio:9000", "force_path_style": true, "use_ssl": true} for AWS S3 or compatible storage. Omit both 'access_key' and 'secret_key' to use the AWS default credential chain (IAM roles, IRSA, SSO or environment credentials).
 // @Tags storage-providers
 // @Produce json
 // @Param limit query int false "Page size (default 50, max 200)"
@@ -73,7 +73,7 @@ func (h *ProviderHandler) ListStorage(w http.ResponseWriter, r *http.Request) {
 // @Description Configure a new storage destination for backups.
 // @Description You must specify a 'type' and its corresponding 'config' object:
 // @Description - 'local': Base directory for storing backups locally. Requires 'path'.
-// @Description - 's3': AWS S3 or compatible storage. Requires 'region', 'bucket', 'access_key', and 'secret_key'.
+// @Description - 's3': AWS S3 or compatible storage. Requires 'region' and 'bucket'. Provide 'access_key' and 'secret_key' together, optionally with 'session_token', or omit both keys to use the AWS default credential chain.
 // @Tags storage-providers
 // @Accept json
 // @Produce json
@@ -113,7 +113,7 @@ func (h *ProviderHandler) CreateStorage(w http.ResponseWriter, r *http.Request) 
 // @Description Update a storage provider's configuration by ID.
 // @Description Ensure the 'config' object matches the 'type':
 // @Description - 'local': {"path": "/tmp/backups"}
-// @Description - 's3': {"region": "us-east-1", "bucket": "my-backups", "access_key": "...", "secret_key": "...", "endpoint": "https://minio:9000", "force_path_style": true, "use_ssl": true}
+// @Description - 's3': {"region": "us-east-1", "bucket": "my-backups", "access_key": "...", "secret_key": "...", "session_token": "...", "endpoint": "https://minio:9000", "force_path_style": true, "use_ssl": true}. Omit both keys to use the AWS default credential chain.
 // @Tags storage-providers
 // @Accept json
 // @Produce json

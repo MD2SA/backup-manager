@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- S3 storage providers can use the AWS default credential chain (IAM roles,
+  instance profiles, EKS IRSA and SSO) when `access_key` and `secret_key` are
+  omitted. `session_token` is supported for temporary credentials, and
+  `recover metadata` accepts `--s3-session-token`.
+
 ## [1.0.1] - 2026-11-11
 
 ### Security
