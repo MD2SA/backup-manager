@@ -9,7 +9,7 @@ import (
 )
 
 func TestToStorageProviderResponse_MasksS3Secrets(t *testing.T) {
-	cfg := `{"region":"us-east-1","bucket":"b","access_key":"AKIA123","secret_key":"supersecret","endpoint":"s3.amazonaws.com"}`
+	cfg := `{"region":"us-east-1","bucket":"b","access_key":"AKIA123","secret_key":"supersecret","session_token":"token123","endpoint":"s3.amazonaws.com"}`
 	p := db.StorageProvider{
 		ID:     pgtype.UUID{},
 		Name:   "S3",
@@ -29,6 +29,9 @@ func TestToStorageProviderResponse_MasksS3Secrets(t *testing.T) {
 	}
 	if config["access_key"] != maskedSecret {
 		t.Errorf("access_key should be masked, got %v", config["access_key"])
+	}
+	if config["session_token"] != maskedSecret {
+		t.Errorf("session_token should be masked, got %v", config["session_token"])
 	}
 	if config["region"] != "us-east-1" {
 		t.Errorf("region should be preserved, got %v", config["region"])
@@ -58,18 +61,20 @@ func TestToNotificationProviderResponse_MasksWebhook(t *testing.T) {
 
 func TestMergeProviderSecrets(t *testing.T) {
 	incoming := map[string]any{
-		"region":     "us-east-1",
-		"bucket":     "b",
-		"access_key": maskedSecret,
-		"secret_key": maskedSecret,
-		"endpoint":   "new",
+		"region":        "us-east-1",
+		"bucket":        "b",
+		"access_key":    maskedSecret,
+		"secret_key":    maskedSecret,
+		"session_token": maskedSecret,
+		"endpoint":      "new",
 	}
 	existing := map[string]any{
-		"region":     "us-east-1",
-		"bucket":     "b",
-		"access_key": "AKIA123",
-		"secret_key": "supersecret",
-		"endpoint":   "old",
+		"region":        "us-east-1",
+		"bucket":        "b",
+		"access_key":    "AKIA123",
+		"secret_key":    "supersecret",
+		"session_token": "token123",
+		"endpoint":      "old",
 	}
 
 	merged := MergeProviderSecrets(incoming, existing, "s3")
@@ -80,8 +85,65 @@ func TestMergeProviderSecrets(t *testing.T) {
 	if merged["access_key"] != "AKIA123" {
 		t.Errorf("access_key should be preserved, got %v", merged["access_key"])
 	}
+	if merged["session_token"] != "token123" {
+		t.Errorf("session_token should be preserved, got %v", merged["session_token"])
+	}
 	if merged["endpoint"] != "new" {
 		t.Errorf("other fields should be updated, got %v", merged["endpoint"])
+	}
+}
+
+func TestStorageProviderRequest_ValidateS3Credentials(t *testing.T) {
+	tests := []struct {
+		name    string
+		cfg     S3Config
+		wantErr bool
+	}{
+		{
+			name: "static keys",
+			cfg:  S3Config{Region: "us-east-1", Bucket: "b", AccessKey: "a", SecretKey: "s"},
+		},
+		{
+			name: "default credential chain",
+			cfg:  S3Config{Region: "us-east-1", Bucket: "b"},
+		},
+		{
+			name: "temporary static keys",
+			cfg:  S3Config{Region: "us-east-1", Bucket: "b", AccessKey: "a", SecretKey: "s", SessionToken: "t"},
+		},
+		{
+			name:    "access key only",
+			cfg:     S3Config{Region: "us-east-1", Bucket: "b", AccessKey: "a"},
+			wantErr: true,
+		},
+		{
+			name:    "secret key only",
+			cfg:     S3Config{Region: "us-east-1", Bucket: "b", SecretKey: "s"},
+			wantErr: true,
+		},
+		{
+			name:    "session token only",
+			cfg:     S3Config{Region: "us-east-1", Bucket: "b", SessionToken: "t"},
+			wantErr: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			raw, err := json.Marshal(tt.cfg)
+			if err != nil {
+				t.Fatalf("marshal config: %v", err)
+			}
+
+			req := StorageProviderRequest{Name: "s3", Type: "s3", Config: raw}
+			err = req.Validate()
+			if tt.wantErr && err == nil {
+				t.Fatal("expected validation error")
+			}
+			if !tt.wantErr && err != nil {
+				t.Fatalf("unexpected validation error: %v", err)
+			}
+		})
 	}
 }
 

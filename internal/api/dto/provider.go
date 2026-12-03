@@ -36,7 +36,16 @@ func (r *StorageProviderRequest) Validate() error {
 		if err := json.Unmarshal(r.Config, &cfg); err != nil {
 			return fmt.Errorf("invalid s3 storage config: %w", err)
 		}
-		return v.Struct(cfg)
+		if err := v.Struct(cfg); err != nil {
+			return err
+		}
+		if (cfg.AccessKey == "") != (cfg.SecretKey == "") {
+			return fmt.Errorf("s3 storage requires both access_key and secret_key, or neither to use the default AWS credential chain")
+		}
+		if cfg.SessionToken != "" && cfg.AccessKey == "" {
+			return fmt.Errorf("s3 storage session_token requires access_key and secret_key")
+		}
+		return nil
 	default:
 		return fmt.Errorf("unsupported storage type: %s", r.Type)
 	}
@@ -118,7 +127,7 @@ func maskConfigByType(providerType string, raw json.RawMessage) any {
 	var secretKeys []string
 	switch providerType {
 	case "s3":
-		secretKeys = []string{"secret_key", "access_key"}
+		secretKeys = []string{"secret_key", "access_key", "session_token"}
 	case "discord":
 		secretKeys = []string{"webhook_url"}
 	}
@@ -138,7 +147,7 @@ func MergeProviderSecrets(incoming map[string]any, existing map[string]any, prov
 	var secretKeys []string
 	switch providerType {
 	case "s3":
-		secretKeys = []string{"secret_key", "access_key"}
+		secretKeys = []string{"secret_key", "access_key", "session_token"}
 	case "discord":
 		secretKeys = []string{"webhook_url"}
 	}

@@ -4,15 +4,16 @@ import "time"
 
 // S3Options describes an S3 or S3-compatible snapshot source.
 type S3Options struct {
-	Bucket    string
-	Region    string
-	Key       string
-	Prefix    string
-	Endpoint  string
-	AccessKey string
-	SecretKey string
-	PathStyle bool
-	UseSSL    bool
+	Bucket       string
+	Region       string
+	Key          string
+	Prefix       string
+	Endpoint     string
+	AccessKey    string
+	SecretKey    string
+	SessionToken string
+	PathStyle    bool
+	UseSSL       bool
 }
 
 // MetadataOptions controls metadata recovery.

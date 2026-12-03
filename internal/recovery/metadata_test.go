@@ -271,11 +271,23 @@ func TestMetadataPublicValidation(t *testing.T) {
 }
 
 func TestNewS3ProviderValidation(t *testing.T) {
+	t.Setenv("AWS_EC2_METADATA_DISABLED", "true")
+
 	if _, err := newS3Provider(context.Background(), S3Options{}); err == nil {
 		t.Fatal("expected missing bucket error")
 	}
-	if _, err := newS3Provider(context.Background(), S3Options{Bucket: "b"}); err == nil {
-		t.Fatal("expected missing credentials error")
+	if _, err := newS3Provider(context.Background(), S3Options{Bucket: "b", Region: "us-east-1"}); err != nil {
+		t.Fatalf("expected default credential chain to be accepted: %v", err)
+	}
+
+	for _, opts := range []S3Options{
+		{Bucket: "b", Region: "us-east-1", AccessKey: "a"},
+		{Bucket: "b", Region: "us-east-1", SecretKey: "s"},
+		{Bucket: "b", Region: "us-east-1", SessionToken: "t"},
+	} {
+		if _, err := newS3Provider(context.Background(), opts); err == nil {
+			t.Fatalf("expected credential validation error for %+v", opts)
+		}
 	}
 }
 

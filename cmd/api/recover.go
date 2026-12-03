@@ -29,16 +29,17 @@ func runRecover(args []string) {
 }
 
 type recoverS3Flags struct {
-	bucket    string
-	region    string
-	key       string
-	prefix    string
-	profileID string
-	endpoint  string
-	accessKey string
-	secretKey string
-	pathStyle bool
-	useSSL    bool
+	bucket       string
+	region       string
+	key          string
+	prefix       string
+	profileID    string
+	endpoint     string
+	accessKey    string
+	secretKey    string
+	sessionToken string
+	pathStyle    bool
+	useSSL       bool
 }
 
 func registerRecoverS3Flags(fs *flag.FlagSet, opts *recoverS3Flags) {
@@ -50,21 +51,23 @@ func registerRecoverS3Flags(fs *flag.FlagSet, opts *recoverS3Flags) {
 	fs.StringVar(&opts.endpoint, "s3-endpoint", envOr("AWS_ENDPOINT_URL", ""), "S3-compatible endpoint")
 	fs.StringVar(&opts.accessKey, "s3-access-key", envOr("AWS_ACCESS_KEY_ID", ""), "S3 access key (or AWS_ACCESS_KEY_ID)")
 	fs.StringVar(&opts.secretKey, "s3-secret-key", envOr("AWS_SECRET_ACCESS_KEY", ""), "S3 secret key (or AWS_SECRET_ACCESS_KEY)")
+	fs.StringVar(&opts.sessionToken, "s3-session-token", envOr("AWS_SESSION_TOKEN", ""), "S3 session token (or AWS_SESSION_TOKEN)")
 	fs.BoolVar(&opts.pathStyle, "s3-path-style", false, "use path-style S3 addressing")
 	fs.BoolVar(&opts.useSSL, "s3-use-ssl", true, "use https when the endpoint has no scheme")
 }
 
 func (f recoverS3Flags) options() recovery.S3Options {
 	return recovery.S3Options{
-		Bucket:    f.bucket,
-		Region:    f.region,
-		Key:       f.key,
-		Prefix:    f.prefix,
-		Endpoint:  f.endpoint,
-		AccessKey: f.accessKey,
-		SecretKey: f.secretKey,
-		PathStyle: f.pathStyle,
-		UseSSL:    f.useSSL,
+		Bucket:       f.bucket,
+		Region:       f.region,
+		Key:          f.key,
+		Prefix:       f.prefix,
+		Endpoint:     f.endpoint,
+		AccessKey:    f.accessKey,
+		SecretKey:    f.secretKey,
+		SessionToken: f.sessionToken,
+		PathStyle:    f.pathStyle,
+		UseSSL:       f.useSSL,
 	}
 }
 

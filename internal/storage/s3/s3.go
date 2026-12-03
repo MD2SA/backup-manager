@@ -3,6 +3,7 @@ package s3
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"sort"
 	"strings"
@@ -20,6 +21,7 @@ type Options struct {
 	Bucket         string
 	AccessKey      string
 	SecretKey      string
+	SessionToken   string
 	Endpoint       string
 	ForcePathStyle bool
 	UseSSL         bool
@@ -31,10 +33,21 @@ type S3Provider struct {
 }
 
 func New(ctx context.Context, opts Options) (*S3Provider, error) {
-	cfg, err := config.LoadDefaultConfig(ctx,
+	useStatic, err := staticCredentials(opts.AccessKey, opts.SecretKey, opts.SessionToken)
+	if err != nil {
+		return nil, err
+	}
+
+	loadOptions := []func(*config.LoadOptions) error{
 		config.WithRegion(opts.Region),
-		config.WithCredentialsProvider(credentials.NewStaticCredentialsProvider(opts.AccessKey, opts.SecretKey, "")),
-	)
+	}
+	if useStatic {
+		loadOptions = append(loadOptions, config.WithCredentialsProvider(
+			credentials.NewStaticCredentialsProvider(opts.AccessKey, opts.SecretKey, opts.SessionToken),
+		))
+	}
+
+	cfg, err := config.LoadDefaultConfig(ctx, loadOptions...)
 	if err != nil {
 		return nil, err
 	}
@@ -50,6 +63,20 @@ func New(ctx context.Context, opts Options) (*S3Provider, error) {
 		client: client,
 		bucket: opts.Bucket,
 	}, nil
+}
+
+// staticCredentials reports whether the options select static credentials.
+// Both keys must be present together. Leaving both empty selects the AWS SDK
+// default credential chain (environment, shared config, container or instance
+// role) instead.
+func staticCredentials(accessKey, secretKey, sessionToken string) (bool, error) {
+	if accessKey == "" && secretKey == "" && sessionToken == "" {
+		return false, nil
+	}
+	if accessKey == "" || secretKey == "" {
+		return false, fmt.Errorf("s3 access_key and secret_key must be provided together, or both omitted to use the default AWS credential chain")
+	}
+	return true, nil
 }
 
 func normalizeEndpoint(endpoint string, useSSL bool) string {

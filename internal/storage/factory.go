@@ -17,6 +17,7 @@ func NewProvider(ctx context.Context, pType string, config map[string]interface{
 		bucket, _ := config["bucket"].(string)
 		accessKey, _ := config["access_key"].(string)
 		secretKey, _ := config["secret_key"].(string)
+		sessionToken, _ := config["session_token"].(string)
 		endpoint, _ := config["endpoint"].(string)
 		forcePathStyle, _ := config["force_path_style"].(bool)
 		useSSL := true
@@ -24,8 +25,8 @@ func NewProvider(ctx context.Context, pType string, config map[string]interface{
 			useSSL = value
 		}
 
-		if region == "" || bucket == "" || accessKey == "" || secretKey == "" {
-			return nil, fmt.Errorf("s3 storage requires region, bucket, access_key, and secret_key")
+		if region == "" || bucket == "" {
+			return nil, fmt.Errorf("s3 storage requires region and bucket")
 		}
 
 		return s3.New(ctx, s3.Options{
@@ -33,6 +34,7 @@ func NewProvider(ctx context.Context, pType string, config map[string]interface{
 			Bucket:         bucket,
 			AccessKey:      accessKey,
 			SecretKey:      secretKey,
+			SessionToken:   sessionToken,
 			Endpoint:       endpoint,
 			ForcePathStyle: forcePathStyle,
 			UseSSL:         useSSL,
