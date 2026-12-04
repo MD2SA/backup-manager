@@ -57,6 +57,8 @@ func main() {
 		runKey(os.Args[2:])
 	case "verify":
 		runVerify(os.Args[2:])
+	case "drill":
+		runDrill(os.Args[2:])
 	case "version", "--version":
 		fmt.Println(version.Version)
 	case "help", "-h", "--help":
@@ -82,6 +84,7 @@ Usage:
   backup-manager user <create|list> [flags]
   backup-manager key create --email EMAIL --name NAME [flags]
   backup-manager verify [--execution ID | --profile ID --latest N] [--scratch-dsn DSN]
+  backup-manager drill --profile ID [--execution ID] [--reset-baseline]
   backup-manager keygen
   backup-manager version
 
