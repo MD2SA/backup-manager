@@ -13,6 +13,15 @@ type S3Config struct {
 	UseSSL         bool   `json:"use_ssl,omitempty"`
 }
 
+type SFTPConfig struct {
+	Host       string `json:"host" validate:"required"`
+	Port       int    `json:"port,omitempty" validate:"omitempty,min=1,max=65535"`
+	User       string `json:"user" validate:"required"`
+	PrivateKey string `json:"private_key" validate:"required"`
+	HostKey    string `json:"host_key" validate:"required"`
+	BasePath   string `json:"base_path,omitempty"`
+}
+
 type DiscordConfig struct {
 	WebhookURL string `json:"webhook_url" validate:"required,url"`
 }

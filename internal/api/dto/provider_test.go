@@ -103,3 +103,46 @@ func TestMaskConfigJSONRoundtrip(t *testing.T) {
 		t.Errorf("expected masked secret to survive roundtrip, got %v", back["b"])
 	}
 }
+
+func TestStorageProviderSFTPValidation(t *testing.T) {
+	malformed := `{"host":"storage.example.com","user":"backup","private_key":"not a key","host_key":"ssh-ed25519 AAAA"}`
+	req := StorageProviderRequest{Name: "sftp", Type: "sftp", Config: []byte(malformed)}
+	if err := req.Validate(); err == nil {
+		t.Fatal("a malformed private key must be rejected at request time")
+	}
+
+	missing := StorageProviderRequest{Name: "sftp", Type: "sftp", Config: []byte(`{"host":"h"}`)}
+	if err := missing.Validate(); err == nil {
+		t.Fatal("missing user, key and host key must be rejected")
+	}
+}
+
+func TestToStorageProviderResponseMasksSFTPPrivateKey(t *testing.T) {
+	cfg := `{"host":"storage.example.com","user":"backup","private_key":"-----BEGIN-----secret","host_key":"ssh-ed25519 AAAA"}`
+	p := db.StorageProvider{Name: "SFTP", Type: "sftp", Config: []byte(cfg)}
+
+	resp := ToStorageProviderResponse(p)
+	config, ok := resp.Config.(map[string]any)
+	if !ok {
+		t.Fatalf("expected map config, got %T", resp.Config)
+	}
+	if config["private_key"] != maskedSecret {
+		t.Errorf("private_key should be masked, got %v", config["private_key"])
+	}
+	if config["host_key"] != "ssh-ed25519 AAAA" {
+		t.Errorf("host_key is public and must be preserved, got %v", config["host_key"])
+	}
+	if config["host"] != "storage.example.com" {
+		t.Errorf("host should be preserved, got %v", config["host"])
+	}
+}
+
+func TestMergeProviderSecretsKeepsSFTPPrivateKey(t *testing.T) {
+	incoming := map[string]any{"host": "new.example.com", "private_key": maskedSecret}
+	existing := map[string]any{"host": "old.example.com", "private_key": "stored-key"}
+
+	merged := MergeProviderSecrets(incoming, existing, "sftp")
+	if merged["private_key"] != "stored-key" {
+		t.Fatalf("masked private_key should keep the stored key, got %v", merged["private_key"])
+	}
+}

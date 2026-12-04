@@ -8,13 +8,14 @@ import (
 	"github.com/MD2SA/backup-manager/internal/pkg/pgutil"
 	"github.com/MD2SA/backup-manager/internal/pkg/validator"
 	"github.com/MD2SA/backup-manager/internal/repository/db"
+	"github.com/MD2SA/backup-manager/internal/storage/sftp"
 )
 
 const maskedSecret = "********"
 
 type StorageProviderRequest struct {
 	Name   string          `json:"name" validate:"required"`
-	Type   string          `json:"type" validate:"required,oneof=local s3"`
+	Type   string          `json:"type" validate:"required,oneof=local s3 sftp"`
 	Config json.RawMessage `json:"config" validate:"required" swaggertype:"object"`
 }
 
@@ -37,6 +38,22 @@ func (r *StorageProviderRequest) Validate() error {
 			return fmt.Errorf("invalid s3 storage config: %w", err)
 		}
 		return v.Struct(cfg)
+	case "sftp":
+		var cfg SFTPConfig
+		if err := json.Unmarshal(r.Config, &cfg); err != nil {
+			return fmt.Errorf("invalid sftp storage config: %w", err)
+		}
+		if err := v.Struct(cfg); err != nil {
+			return err
+		}
+		return sftp.Options{
+			Host:       cfg.Host,
+			Port:       cfg.Port,
+			User:       cfg.User,
+			PrivateKey: cfg.PrivateKey,
+			HostKey:    cfg.HostKey,
+			BasePath:   cfg.BasePath,
+		}.Validate()
 	default:
 		return fmt.Errorf("unsupported storage type: %s", r.Type)
 	}
@@ -119,6 +136,8 @@ func maskConfigByType(providerType string, raw json.RawMessage) any {
 	switch providerType {
 	case "s3":
 		secretKeys = []string{"secret_key", "access_key"}
+	case "sftp":
+		secretKeys = []string{"private_key"}
 	case "discord":
 		secretKeys = []string{"webhook_url"}
 	}
@@ -139,6 +158,8 @@ func MergeProviderSecrets(incoming map[string]any, existing map[string]any, prov
 	switch providerType {
 	case "s3":
 		secretKeys = []string{"secret_key", "access_key"}
+	case "sftp":
+		secretKeys = []string{"private_key"}
 	case "discord":
 		secretKeys = []string{"webhook_url"}
 	}
@@ -153,4 +174,10 @@ func MergeProviderSecrets(incoming map[string]any, existing map[string]any, prov
 	}
 
 	return incoming
+}
+
+// StorageTestResponse reports the outcome of a storage provider probe.
+type StorageTestResponse struct {
+	Status string `json:"status"`
+	Error  string `json:"error,omitempty"`
 }
