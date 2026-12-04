@@ -78,8 +78,10 @@ func Check(cfg Config, connect bool) (warnings []string, err error) {
 	}
 
 	if connect {
+		metadataOK := true
 		if pingErr := pingDatabase(cfg.MetadataDB); pingErr != nil {
 			add("metadata database: %v", pingErr)
+			metadataOK = false
 		}
 		if cfg.IsTargetDBConfigured() {
 			if pingErr := pingDatabase(cfg.TargetDB); pingErr != nil {
@@ -92,6 +94,9 @@ func Check(cfg Config, connect bool) (warnings []string, err error) {
 				if pingErr := pingDatabase(restoreDB); pingErr != nil {
 					add("target restore database: %v", pingErr)
 				}
+			}
+			if metadataOK {
+				checkDrillPrivilege(cfg, add)
 			}
 			checkPostgresClientCompatibility(cfg.TargetDB, add, warn)
 		}
@@ -205,6 +210,73 @@ func pingDatabase(db DatabaseConfig) error {
 		return fmt.Errorf("%s@%s:%s/%s: %w", db.User, db.Host, db.Port, db.DBName, err)
 	}
 	return nil
+}
+
+// checkDrillPrivilege verifies that the user running restore drills can create
+// the ephemeral databases they need. It only runs when at least one enabled
+// profile has a drill schedule.
+func checkDrillPrivilege(cfg Config, add func(string, ...any)) {
+	meta, err := sql.Open("pgx", cfg.MetadataDB.DSN())
+	if err != nil {
+		add("restore drill: metadata database: %v", err)
+		return
+	}
+	defer func() { _ = meta.Close() }()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	// The metadata database may not be migrated yet when this check runs.
+	var hasDrillSchedule bool
+	err = meta.QueryRowContext(ctx,
+		`SELECT EXISTS (
+			SELECT 1 FROM information_schema.columns
+			WHERE table_name = 'profiles' AND column_name = 'drill_schedule'
+		)`,
+	).Scan(&hasDrillSchedule)
+	if err != nil {
+		add("restore drill: cannot inspect drill schedules: %v", err)
+		return
+	}
+	if !hasDrillSchedule {
+		return
+	}
+
+	var scheduled int
+	err = meta.QueryRowContext(ctx,
+		`SELECT count(*) FROM profiles WHERE enabled AND drill_schedule IS NOT NULL AND btrim(drill_schedule) <> ''`,
+	).Scan(&scheduled)
+	if err != nil {
+		add("restore drill: cannot inspect drill schedules: %v", err)
+		return
+	}
+	if scheduled == 0 {
+		return
+	}
+
+	drillDB := cfg.TargetDB
+	if cfg.TargetDB.RestoreUser != "" {
+		drillDB.User = cfg.TargetDB.RestoreUser
+		drillDB.Password = cfg.TargetDB.RestorePassword
+	}
+
+	conn, err := sql.Open("pgx", drillDB.DSN())
+	if err != nil {
+		add("restore drill: %v", err)
+		return
+	}
+	defer func() { _ = conn.Close() }()
+
+	var canCreate bool
+	if err := conn.QueryRowContext(ctx,
+		`SELECT rolcreatedb FROM pg_roles WHERE rolname = current_user`,
+	).Scan(&canCreate); err != nil {
+		add("restore drill: cannot inspect CREATEDB privilege: %v", err)
+		return
+	}
+	if !canCreate {
+		add("restore drill: user %q cannot create databases; grant CREATEDB", drillDB.User)
+	}
 }
 
 // RedactedSummary returns a human-readable, secret-free view of the effective

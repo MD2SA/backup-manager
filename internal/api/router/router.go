@@ -38,6 +38,7 @@ func New(
 	trustedProxies []netip.Prefix,
 	ready func(context.Context) error,
 	onTrigger func(pgtype.UUID) error,
+	onDrill func(context.Context, pgtype.UUID, service.DrillOptions) (db.RestoreDrill, error),
 	onRestore func(context.Context, pgtype.UUID, service.RestoreOptions) (db.Restore, error),
 	onSchedulerSync func(context.Context) error,
 ) *chi.Mux {
@@ -69,6 +70,7 @@ func New(
 	providerHandler := &handlers.ProviderHandler{Repo: repo}
 	monitorHandler := &handlers.MonitorHandler{Service: monitorService, Metrics: metricsService}
 	restoreHandler := &handlers.RestoreHandler{Repo: repo, Enqueue: onRestore}
+	drillHandler := &handlers.DrillHandler{Repo: repo, OnEnqueue: onDrill}
 	retentionHandler := &handlers.RetentionHandler{Repo: repo}
 	authHandler := &handlers.AuthHandler{Service: authService}
 	userHandler := &handlers.UserHandler{Service: authService}
@@ -156,6 +158,11 @@ func New(
 			r.Get("/{id}", restoreHandler.Get)
 		})
 
+		r.Route("/restore-drills", func(r chi.Router) {
+			r.Get("/", drillHandler.List)
+			r.Get("/{id}", drillHandler.Get)
+		})
+
 		r.Route("/profiles", func(r chi.Router) {
 			r.Get("/", profileHandler.List)
 			r.Post("/", profileHandler.Create)
@@ -164,9 +171,11 @@ func New(
 				r.Put("/", profileHandler.Update)
 				r.Delete("/", profileHandler.Delete)
 				r.Post("/run", apimiddleware.Idempotency(profileHandler.RunNow))
+				r.Post("/drill", apimiddleware.Idempotency(drillHandler.Trigger))
 				r.Post("/activate", profileHandler.Activate)
 				r.Post("/deactivate", profileHandler.Deactivate)
 				r.Get("/executions", executionHandler.ListByProfile)
+				r.Get("/restore-drills", drillHandler.ListByProfile)
 			})
 		})
 

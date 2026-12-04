@@ -15,6 +15,7 @@ type ProfileRequest struct {
 	Description             string   `json:"description"`
 	Enabled                 bool     `json:"enabled"`
 	Schedule                string   `json:"schedule" validate:"required"`
+	DrillSchedule           string   `json:"drill_schedule"`
 	StorageProviderIDs      []string `json:"storage_provider_ids" validate:"required,min=1,dive,uuid4"`
 	NotificationProviderIDs []string `json:"notification_provider_ids" validate:"omitempty,dive,uuid4"`
 	RetentionPolicyID       string   `json:"retention_policy_id" validate:"required,uuid4"`
@@ -33,6 +34,12 @@ func (r *ProfileRequest) Validate() error {
 		return errors.New("invalid cron schedule format")
 	}
 
+	if r.DrillSchedule != "" {
+		if _, err := cron.ParseStandard(r.DrillSchedule); err != nil {
+			return errors.New("invalid drill_schedule cron format")
+		}
+	}
+
 	return nil
 }
 
@@ -42,6 +49,7 @@ type ProfileResponse struct {
 	Description             string    `json:"description"`
 	Enabled                 bool      `json:"enabled"`
 	Schedule                string    `json:"schedule"`
+	DrillSchedule           string    `json:"drill_schedule"`
 	StorageProviderIDs      []string  `json:"storage_provider_ids"`
 	NotificationProviderIDs []string  `json:"notification_provider_ids"`
 	RetentionPolicyID       string    `json:"retention_policy_id"`
@@ -59,6 +67,7 @@ func ToProfileResponse(p db.Profile, storageIDs []string, notificationIDs []stri
 		Description:             p.Description.String,
 		Enabled:                 p.Enabled,
 		Schedule:                p.Schedule,
+		DrillSchedule:           p.DrillSchedule.String,
 		StorageProviderIDs:      storageIDs,
 		NotificationProviderIDs: notificationIDs,
 		RetentionPolicyID:       pgutil.UUIDToString(p.RetentionPolicyID),

@@ -160,7 +160,7 @@ func NewWithOptions(ctx context.Context, cfg config.Config, opts Options) (*App,
 		return dbPool.Ping(ctx)
 	}, func(profileID pgtype.UUID) error {
 		return a.Runner.Enqueue(backup.Task{Kind: backup.TaskBackup, ID: profileID, ProfileID: profileID})
-	}, a.RestoreService.Enqueue, a.syncScheduler)
+	}, a.DrillService.Enqueue, a.RestoreService.Enqueue, a.syncScheduler)
 	a.Router = r
 
 	// Initialize metadata backup service (scheduled pg_dump of internal state).
