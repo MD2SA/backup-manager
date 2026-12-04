@@ -33,7 +33,7 @@ type App struct {
 	Router          http.Handler
 	Repo            repository.Repository
 	Scheduler       *scheduler.Scheduler
-	Runner          *backup.BackupRunner
+	Runner          *backup.Runner
 	Retention       *retention.Engine
 	Monitor         *monitor.Service
 	BackupService   *service.BackupService
@@ -111,7 +111,14 @@ func NewWithOptions(ctx context.Context, cfg config.Config, opts Options) (*App,
 
 	// Initialize runners. Backups and restores share a target database gate so
 	// a dump and a restore never overlap.
-	a.Runner = backup.NewBackupRunner(log, a.BackupService.ExecuteBackup)
+	a.Runner = backup.NewRunner(log, func(ctx context.Context, task backup.Task) error {
+		switch task.Kind {
+		case backup.TaskBackup:
+			return a.BackupService.ExecuteBackup(ctx, task.ID)
+		default:
+			return fmt.Errorf("unknown task kind %q", task.Kind)
+		}
+	})
 	a.RestoreRunner = backup.NewRestoreRunner(log, a.RestoreService.Execute)
 	a.RestoreService.SetQueue(a.RestoreRunner.Enqueue)
 
@@ -126,7 +133,7 @@ func NewWithOptions(ctx context.Context, cfg config.Config, opts Options) (*App,
 
 	// Initialize Scheduler
 	a.Scheduler = scheduler.New(log, func(profileID pgtype.UUID) {
-		if err := a.Runner.Enqueue(profileID); err != nil {
+		if err := a.Runner.Enqueue(backup.Task{Kind: backup.TaskBackup, ID: profileID, ProfileID: profileID}); err != nil {
 			log.Error("Failed to enqueue scheduled backup", "profile_id", profileID, "error", err)
 		}
 	})
@@ -134,7 +141,7 @@ func NewWithOptions(ctx context.Context, cfg config.Config, opts Options) (*App,
 	r := router.New(log, repo, monitorService, authService, metricsService, a.Config.RateLimitRequests, a.Config.RateLimitWindow, a.Config.CORSOrigins, trustedProxies, func(ctx context.Context) error {
 		return dbPool.Ping(ctx)
 	}, func(profileID pgtype.UUID) error {
-		return a.Runner.Enqueue(profileID)
+		return a.Runner.Enqueue(backup.Task{Kind: backup.TaskBackup, ID: profileID, ProfileID: profileID})
 	}, a.RestoreService.Enqueue, a.syncScheduler)
 	a.Router = r
 
