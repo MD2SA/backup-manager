@@ -12,11 +12,13 @@ import (
 	"github.com/MD2SA/backup-manager/internal/backup"
 	"github.com/MD2SA/backup-manager/internal/config"
 	"github.com/MD2SA/backup-manager/internal/database"
+	"github.com/MD2SA/backup-manager/internal/drill"
 	"github.com/MD2SA/backup-manager/internal/logger"
 	"github.com/MD2SA/backup-manager/internal/maintenance"
 	"github.com/MD2SA/backup-manager/internal/metrics"
 	"github.com/MD2SA/backup-manager/internal/monitor"
 	"github.com/MD2SA/backup-manager/internal/pkg/crypto"
+	"github.com/MD2SA/backup-manager/internal/pkg/pgutil"
 	"github.com/MD2SA/backup-manager/internal/repository"
 	"github.com/MD2SA/backup-manager/internal/retention"
 	"github.com/MD2SA/backup-manager/internal/scheduler"
@@ -38,6 +40,7 @@ type App struct {
 	Monitor         *monitor.Service
 	BackupService   *service.BackupService
 	RestoreService  *service.RestoreService
+	DrillService    *service.DrillService
 	AuthService     *auth.Service
 	RestoreRunner   *backup.RestoreRunner
 	ProviderService *service.ProviderService
@@ -88,6 +91,7 @@ func NewWithOptions(ctx context.Context, cfg config.Config, opts Options) (*App,
 	maintenanceService := maintenance.New(log, authService, cfg.AuditRetentionDays, cfg.AuditCleanupSchedule, metricsService)
 	backupService := service.NewBackupService(repo, providerService, retentionEngine, monitorService, cfg, log, gate, notifier, metricsService)
 	restoreService := service.NewRestoreService(repo, providerService, cfg, log, gate, notifier, metricsService)
+	drillService := service.NewDrillService(repo, providerService, cfg, log, gate, notifier, metricsService, service.NewDrillEngine(cfg))
 	overdueNotifier := service.NewOverdueNotifier(log, monitorService, repo, notifier, cfg.OverdueNotifyInterval, cfg.OverdueNotifyRepeat)
 
 	a := &App{
@@ -99,6 +103,7 @@ func NewWithOptions(ctx context.Context, cfg config.Config, opts Options) (*App,
 		Monitor:         monitorService,
 		BackupService:   backupService,
 		RestoreService:  restoreService,
+		DrillService:    drillService,
 		AuthService:     authService,
 		ProviderService: providerService,
 		Maintenance:     maintenanceService,
@@ -109,10 +114,12 @@ func NewWithOptions(ctx context.Context, cfg config.Config, opts Options) (*App,
 
 	a.logInfrastructureStatus()
 
-	// Initialize runners. Backups and restores share a target database gate so
-	// a dump and a restore never overlap.
+	// Initialize runners. Backups, drills and restores share a target database
+	// gate so none of them touch the server at the same time.
 	a.Runner = backup.NewRunner(log, func(ctx context.Context, task backup.Task) error {
 		switch task.Kind {
+		case backup.TaskDrill:
+			return a.DrillService.Execute(ctx, task.ID)
 		case backup.TaskBackup:
 			return a.BackupService.ExecuteBackup(ctx, task.ID)
 		default:
@@ -121,6 +128,9 @@ func NewWithOptions(ctx context.Context, cfg config.Config, opts Options) (*App,
 	})
 	a.RestoreRunner = backup.NewRestoreRunner(log, a.RestoreService.Execute)
 	a.RestoreService.SetQueue(a.RestoreRunner.Enqueue)
+	a.DrillService.SetQueue(func(drillID pgtype.UUID) error {
+		return a.Runner.Enqueue(backup.Task{Kind: backup.TaskDrill, ID: drillID})
+	})
 
 	if a.Config.AdminKey == "" {
 		log.Warn("SECURITY WARNING: No APP_ADMIN_KEY set. The API is open to anyone with network access.")
@@ -132,7 +142,15 @@ func NewWithOptions(ctx context.Context, cfg config.Config, opts Options) (*App,
 	}
 
 	// Initialize Scheduler
-	a.Scheduler = scheduler.New(log, func(profileID pgtype.UUID) {
+	a.Scheduler = scheduler.New(log, func(profileID pgtype.UUID, kind scheduler.Kind) {
+		if kind == scheduler.KindDrill {
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			if _, err := a.DrillService.Enqueue(ctx, profileID, service.DrillOptions{}); err != nil {
+				log.Warn("Failed to enqueue scheduled restore drill", "profile_id", profileID, "error", err)
+			}
+			return
+		}
 		if err := a.Runner.Enqueue(backup.Task{Kind: backup.TaskBackup, ID: profileID, ProfileID: profileID}); err != nil {
 			log.Error("Failed to enqueue scheduled backup", "profile_id", profileID, "error", err)
 		}
@@ -162,6 +180,11 @@ func (a *App) Start(ctx context.Context) {
 	} else if reconciled > 0 {
 		a.Logger.Warn("Marked interrupted restores as failed", "count", reconciled)
 	}
+	if reconciled, err := a.Repo.ReconcileInterruptedRestoreDrills(ctx); err != nil {
+		a.Logger.Error("Failed to reconcile interrupted restore drills", "error", err)
+	} else if reconciled > 0 {
+		a.Logger.Warn("Marked interrupted restore drills as failed", "count", reconciled)
+	}
 
 	a.Runner.Start(ctx)
 	a.RestoreRunner.Start(ctx)
@@ -176,7 +199,28 @@ func (a *App) Start(ctx context.Context) {
 		a.Logger.Error("Failed to synchronize scheduler", "error", err)
 	}
 
+	a.cleanupOrphanedDrills(ctx)
 	go a.refreshMetrics(ctx)
+}
+
+// cleanupOrphanedDrills removes ephemeral drill databases left behind by a
+// crash. It is best-effort: an unreachable target must not block startup.
+func (a *App) cleanupOrphanedDrills(ctx context.Context) {
+	if !a.Config.IsTargetDBConfigured() {
+		return
+	}
+	go func() {
+		cleanupCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		defer cancel()
+		names, err := drill.CleanupOrphaned(cleanupCtx, drill.NewAdminConfig(a.Config))
+		if err != nil {
+			a.Logger.Warn("Could not clean up orphaned restore drill databases", "error", err)
+			return
+		}
+		if len(names) > 0 {
+			a.Logger.Warn("Dropped orphaned restore drill databases", "count", len(names), "databases", names)
+		}
+	}()
 }
 
 func (a *App) refreshMetrics(ctx context.Context) {
@@ -199,6 +243,13 @@ func (a *App) refreshMetrics(ctx context.Context) {
 		for _, profile := range summary.ScheduledProfiles {
 			if profile.LastSuccess != nil {
 				a.Metrics.LastSuccess.WithLabelValues(profile.ID, profile.Name).Set(float64(profile.LastSuccess.Unix()))
+			}
+			profileID, err := pgutil.ParseUUID(profile.ID)
+			if err != nil {
+				continue
+			}
+			if drill, err := a.Repo.GetLatestPassingRestoreDrill(ctx, profileID); err == nil && drill.FinishedAt.Valid {
+				a.Metrics.DrillLastSuccess.WithLabelValues(profile.ID).Set(float64(drill.FinishedAt.Time.Unix()))
 			}
 		}
 	}
@@ -225,10 +276,19 @@ func (a *App) syncScheduler(ctx context.Context) error {
 
 	jobs := make([]scheduler.Job, 0)
 	for _, profile := range profiles {
-		if profile.Enabled {
+		if !profile.Enabled {
+			continue
+		}
+		jobs = append(jobs, scheduler.Job{
+			ProfileID: profile.ID,
+			Kind:      scheduler.KindBackup,
+			Schedule:  profile.Schedule,
+		})
+		if profile.DrillSchedule.Valid && profile.DrillSchedule.String != "" {
 			jobs = append(jobs, scheduler.Job{
 				ProfileID: profile.ID,
-				Schedule:  profile.Schedule,
+				Kind:      scheduler.KindDrill,
+				Schedule:  profile.DrillSchedule.String,
 			})
 		}
 	}
