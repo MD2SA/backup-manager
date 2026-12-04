@@ -90,6 +90,11 @@ type Config struct {
 	OverdueGrace             time.Duration
 	OverdueNotifyInterval    time.Duration
 	OverdueNotifyRepeat      time.Duration
+	IntegrityChecksEnabled   bool
+	IntegrityCheckInterval   time.Duration
+	IntegritySampleSize      int
+	IntegrityRecheckAfter    time.Duration
+	IntegrityTimeout         time.Duration
 	BackupTimeout            time.Duration
 	RestoreTimeout           time.Duration
 	AuditRetentionDays       int
@@ -112,6 +117,7 @@ type fileConfig struct {
 	MetadataBackup   metadataBackupFileConfig `yaml:"metadata_backup"`
 	Operations       operationsFileConfig     `yaml:"operations"`
 	Health           healthFileConfig         `yaml:"health"`
+	Integrity        integrityFileConfig      `yaml:"integrity"`
 	Audit            auditFileConfig          `yaml:"audit"`
 }
 
@@ -165,6 +171,14 @@ type healthFileConfig struct {
 	OverdueGrace          string  `yaml:"overdue_grace"`
 	OverdueNotifyInterval string  `yaml:"notify_interval"`
 	OverdueNotifyRepeat   string  `yaml:"notify_repeat"`
+}
+
+type integrityFileConfig struct {
+	Enabled      bool   `yaml:"enabled"`
+	Interval     string `yaml:"interval"`
+	SampleSize   int    `yaml:"sample_size"`
+	RecheckAfter string `yaml:"recheck_after"`
+	Timeout      string `yaml:"timeout"`
 }
 
 type auditFileConfig struct {
@@ -240,6 +254,13 @@ func defaultFileConfig() fileConfig {
 			OverdueGrace:          "15m",
 			OverdueNotifyInterval: "15m",
 			OverdueNotifyRepeat:   "24h",
+		},
+		Integrity: integrityFileConfig{
+			Enabled:      true,
+			Interval:     "24h",
+			SampleSize:   3,
+			RecheckAfter: "168h",
+			Timeout:      "30m",
 		},
 		Audit: auditFileConfig{
 			RetentionDays:   90,
@@ -346,6 +367,18 @@ func loadFrom(path, secretsPathOverride string, requireAdminKey bool) (Config, e
 	if err != nil {
 		return Config{}, err
 	}
+	integrityInterval, err := parseDurationField(file.Integrity.Interval, "integrity.interval")
+	if err != nil {
+		return Config{}, err
+	}
+	integrityRecheckAfter, err := parseDurationField(file.Integrity.RecheckAfter, "integrity.recheck_after")
+	if err != nil {
+		return Config{}, err
+	}
+	integrityTimeout, err := parseDurationField(file.Integrity.Timeout, "integrity.timeout")
+	if err != nil {
+		return Config{}, err
+	}
 
 	cfg := Config{
 		ConfigPath:               path,
@@ -373,6 +406,11 @@ func loadFrom(path, secretsPathOverride string, requireAdminKey bool) (Config, e
 		OverdueGrace:             overdueGrace,
 		OverdueNotifyInterval:    overdueNotifyInterval,
 		OverdueNotifyRepeat:      overdueNotifyRepeat,
+		IntegrityChecksEnabled:   file.Integrity.Enabled,
+		IntegrityCheckInterval:   integrityInterval,
+		IntegritySampleSize:      file.Integrity.SampleSize,
+		IntegrityRecheckAfter:    integrityRecheckAfter,
+		IntegrityTimeout:         integrityTimeout,
 		BackupTimeout:            backupTimeout,
 		RestoreTimeout:           restoreTimeout,
 		AuditRetentionDays:       file.Audit.RetentionDays,
@@ -521,6 +559,15 @@ func (c *Config) validate(requireAdminKey bool) error {
 	}
 	if c.OverdueGrace < 0 {
 		add("health.overdue_grace must be zero or greater")
+	}
+	if c.IntegrityChecksEnabled && c.IntegrityCheckInterval <= 0 {
+		add("integrity.interval must be greater than zero when integrity checks are enabled")
+	}
+	if c.IntegritySampleSize < 1 {
+		add("integrity.sample_size must be at least 1")
+	}
+	if c.IntegrityTimeout <= 0 {
+		add("integrity.timeout must be greater than zero")
 	}
 	if c.AuditRetentionDays < 0 {
 		add("audit.retention_days must be zero or greater")

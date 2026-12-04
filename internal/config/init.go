@@ -133,6 +133,11 @@ func Init(opts InitOptions) (InitResult, error) {
 		AllowUnencryptedBackups:  opts.AllowUnencryptedBackups,
 		OverdueFactor:            2.0,
 		OverdueGrace:             15 * time.Minute,
+		IntegrityChecksEnabled:   true,
+		IntegrityCheckInterval:   24 * time.Hour,
+		IntegritySampleSize:      3,
+		IntegrityRecheckAfter:    168 * time.Hour,
+		IntegrityTimeout:         30 * time.Minute,
 		AuditRetentionDays:       90,
 		AuditCleanupSchedule:     "0 4 * * *",
 		MetadataDB: DatabaseConfig{
@@ -461,6 +466,13 @@ func renderConfig(opts InitOptions, secretsFile string) string {
 	b.WriteString("  overdue_grace: \"15m\"\n")
 	b.WriteString("  notify_interval: \"15m\"\n")
 	b.WriteString("  notify_repeat: \"24h\"\n\n")
+
+	b.WriteString("integrity:\n")
+	b.WriteString("  enabled: true\n")
+	b.WriteString("  interval: \"24h\"\n")
+	b.WriteString("  sample_size: 3\n")
+	b.WriteString("  recheck_after: \"168h\"\n")
+	b.WriteString("  timeout: \"30m\"\n\n")
 
 	b.WriteString("audit:\n")
 	b.WriteString("  retention_days: 90\n")

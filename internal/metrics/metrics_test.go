@@ -12,6 +12,8 @@ func TestMetricsExposeApplicationSeries(t *testing.T) {
 	m.RestoresTotal.WithLabelValues("success").Inc()
 	m.ActiveProfiles.Set(2)
 	m.OverdueProfiles.Set(1)
+	m.IntegrityChecksTotal.WithLabelValues("ok").Inc()
+	m.LastIntegrityCheck.WithLabelValues("profile-1", "daily").Set(1)
 
 	families, err := m.Registry.Gather()
 	if err != nil {
@@ -26,6 +28,8 @@ func TestMetricsExposeApplicationSeries(t *testing.T) {
 		"backup_manager_restores_total",
 		"backup_manager_active_profiles",
 		"backup_manager_overdue_profiles",
+		"backup_manager_integrity_checks_total",
+		"backup_manager_last_integrity_check_timestamp_seconds",
 		"go_goroutines",
 	} {
 		if !names[want] {

@@ -25,6 +25,9 @@ type Metrics struct {
 	ActiveProfiles  prometheus.Gauge
 	OverdueProfiles prometheus.Gauge
 
+	IntegrityChecksTotal *prometheus.CounterVec
+	LastIntegrityCheck   *prometheus.GaugeVec
+
 	AuthFailures *prometheus.CounterVec
 	HTTPRequests *prometheus.CounterVec
 	HTTPDuration *prometheus.HistogramVec
@@ -98,6 +101,18 @@ func New() *Metrics {
 		Help:      "Number of enabled profiles whose last success is overdue.",
 	})
 
+	m.IntegrityChecksTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Namespace: "backup_manager",
+		Name:      "integrity_checks_total",
+		Help:      "Stored backup copies re-checked by result.",
+	}, []string{"status"})
+
+	m.LastIntegrityCheck = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Namespace: "backup_manager",
+		Name:      "last_integrity_check_timestamp_seconds",
+		Help:      "Unix timestamp of the last successful integrity check per profile.",
+	}, []string{"profile_id", "profile_name"})
+
 	m.AuthFailures = prometheus.NewCounterVec(prometheus.CounterOpts{
 		Namespace: "backup_manager",
 		Name:      "auth_failures_total",
@@ -127,6 +142,7 @@ func New() *Metrics {
 		m.BackupsTotal, m.BackupDuration, m.BackupBytes, m.LastSuccess,
 		m.RestoresTotal, m.RestoreDuration,
 		m.QueueDepth, m.SchedulerJobs, m.ActiveProfiles, m.OverdueProfiles,
+		m.IntegrityChecksTotal, m.LastIntegrityCheck,
 		m.AuthFailures, m.HTTPRequests, m.HTTPDuration, m.AuditDeleted,
 		collectors.NewGoCollector(),
 		collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),

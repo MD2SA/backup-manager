@@ -7,10 +7,11 @@ import (
 type Event string
 
 const (
-	EventStarted Event = "started"
-	EventSuccess Event = "success"
-	EventFailed  Event = "failed"
-	EventOverdue Event = "overdue"
+	EventStarted            Event = "started"
+	EventSuccess            Event = "success"
+	EventFailed             Event = "failed"
+	EventOverdue            Event = "overdue"
+	EventVerificationFailed Event = "verification_failed"
 )
 
 type NotificationProvider interface {

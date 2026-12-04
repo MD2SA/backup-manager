@@ -88,6 +88,21 @@ func TestLoad_DefaultsAndSecrets(t *testing.T) {
 	if cfg.OverdueNotifyRepeat != 24*time.Hour {
 		t.Errorf("default overdue notify repeat = %v", cfg.OverdueNotifyRepeat)
 	}
+	if !cfg.IntegrityChecksEnabled {
+		t.Error("integrity checks should default to enabled")
+	}
+	if cfg.IntegrityCheckInterval != 24*time.Hour {
+		t.Errorf("default integrity interval = %v", cfg.IntegrityCheckInterval)
+	}
+	if cfg.IntegritySampleSize != 3 {
+		t.Errorf("default integrity sample size = %d", cfg.IntegritySampleSize)
+	}
+	if cfg.IntegrityRecheckAfter != 168*time.Hour {
+		t.Errorf("default integrity recheck after = %v", cfg.IntegrityRecheckAfter)
+	}
+	if cfg.IntegrityTimeout != 30*time.Minute {
+		t.Errorf("default integrity timeout = %v", cfg.IntegrityTimeout)
+	}
 	if cfg.AuditRetentionDays != 90 {
 		t.Errorf("default audit retention = %d", cfg.AuditRetentionDays)
 	}
@@ -117,6 +132,50 @@ audit:
 		if !strings.Contains(msg, want) {
 			t.Errorf("expected error to mention %q, got %v", want, msg)
 		}
+	}
+}
+
+func TestLoad_RejectsInvalidIntegrityConfig(t *testing.T) {
+	t.Setenv("APP_SECRETS_FILE", "")
+	dir := t.TempDir()
+	cfg := minimalConfig + `integrity:
+  enabled: true
+  interval: "0"
+  sample_size: 0
+  timeout: "0"
+`
+	configPath, _ := writeTestFiles(t, dir, cfg, "METADATA_DB_PASSWORD=secret\n")
+
+	_, err := Load(configPath)
+	if err == nil {
+		t.Fatal("expected validation error")
+	}
+	msg := err.Error()
+	for _, want := range []string{
+		"integrity.interval",
+		"integrity.sample_size",
+		"integrity.timeout",
+	} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("expected error to mention %q, got %v", want, msg)
+		}
+	}
+}
+
+func TestLoad_RejectsNegativeIntegrityRecheck(t *testing.T) {
+	t.Setenv("APP_SECRETS_FILE", "")
+	dir := t.TempDir()
+	cfg := minimalConfig + `integrity:
+  recheck_after: "-1h"
+`
+	configPath, _ := writeTestFiles(t, dir, cfg, "METADATA_DB_PASSWORD=secret\n")
+
+	_, err := Load(configPath)
+	if err == nil {
+		t.Fatal("expected validation error")
+	}
+	if !strings.Contains(err.Error(), "integrity.recheck_after") {
+		t.Errorf("expected error to mention integrity.recheck_after, got %v", err)
 	}
 }
 
