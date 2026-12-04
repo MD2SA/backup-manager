@@ -68,6 +68,11 @@ WHERE e.id = $1
       WHERE r.execution_id = e.id
         AND r.status IN ('pending', 'running')
   )
+  AND NOT EXISTS (
+      SELECT 1 FROM restore_drills d
+      WHERE d.execution_id = e.id
+        AND d.status IN ('pending', 'running')
+  )
 `
 
 func (q *Queries) DeleteExecutionIfNoStorage(ctx context.Context, id pgtype.UUID) (int64, error) {
@@ -162,6 +167,12 @@ WHERE e.profile_id = $1
       FROM restores r
       WHERE r.execution_id = e.id
         AND r.status IN ('pending', 'running')
+  )
+  AND NOT EXISTS (
+      SELECT 1
+      FROM restore_drills d
+      WHERE d.execution_id = e.id
+        AND d.status IN ('pending', 'running')
   )
 ORDER BY e.created_at DESC
 `

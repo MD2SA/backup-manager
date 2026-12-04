@@ -5,6 +5,7 @@ type Repository interface {
 	ExecutionRepository
 	ExecutionStorageRepository
 	RestoreRepository
+	DrillRepository
 	UserRepository
 	APIKeyRepository
 	AuditRepository

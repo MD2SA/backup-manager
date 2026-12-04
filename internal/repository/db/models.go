@@ -82,6 +82,7 @@ type Profile struct {
 	UpdatedAt         pgtype.Timestamptz
 	EncryptionEnabled bool
 	ScheduledSince    pgtype.Timestamptz
+	DrillSchedule     pgtype.Text
 }
 
 type ProfileNotificationProvider struct {
@@ -112,6 +113,28 @@ type Restore struct {
 	CreatedAt         pgtype.Timestamptz
 	RequestedByUserID pgtype.UUID
 	RequestedByKeyID  pgtype.UUID
+}
+
+type RestoreDrill struct {
+	ID                pgtype.UUID
+	ProfileID         pgtype.UUID
+	ExecutionID       pgtype.UUID
+	Status            string
+	RequestID         string
+	ResetBaseline     bool
+	DatabaseName      string
+	StartedAt         pgtype.Timestamptz
+	FinishedAt        pgtype.Timestamptz
+	Duration          pgtype.Interval
+	TableCount        int32
+	RowCount          int64
+	Checks            json.RawMessage
+	TableCounts       json.RawMessage
+	Logs              json.RawMessage
+	ErrorMessage      pgtype.Text
+	RequestedByUserID pgtype.UUID
+	RequestedByKeyID  pgtype.UUID
+	CreatedAt         pgtype.Timestamptz
 }
 
 type RetentionPolicy struct {

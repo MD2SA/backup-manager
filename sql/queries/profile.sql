@@ -13,13 +13,14 @@ INSERT INTO profiles (
     description,
     enabled,
     schedule,
+    drill_schedule,
     retention_policy_id,
     compression_type,
     compression_level,
     encryption_enabled,
     scheduled_since
 ) VALUES (
-    $1,$2,$3,$4,$5,$6,$7,$8,
+    $1,$2,$3,$4,$5,$6,$7,$8,$9,
     CASE WHEN $3 THEN now() ELSE NULL END
 )
 RETURNING *;
@@ -31,10 +32,11 @@ SET
     description = $3,
     enabled = $4,
     schedule = $5,
-    retention_policy_id = $6,
-    compression_type = $7,
-    compression_level = $8,
-    encryption_enabled = $9,
+    drill_schedule = $6,
+    retention_policy_id = $7,
+    compression_type = $8,
+    compression_level = $9,
+    encryption_enabled = $10,
     scheduled_since = CASE
         WHEN $4 AND (NOT enabled OR schedule <> $5) THEN now()
         WHEN $4 THEN scheduled_since

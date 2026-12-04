@@ -69,16 +69,17 @@ INSERT INTO profiles (
     description,
     enabled,
     schedule,
+    drill_schedule,
     retention_policy_id,
     compression_type,
     compression_level,
     encryption_enabled,
     scheduled_since
 ) VALUES (
-    $1,$2,$3,$4,$5,$6,$7,$8,
+    $1,$2,$3,$4,$5,$6,$7,$8,$9,
     CASE WHEN $3 THEN now() ELSE NULL END
 )
-RETURNING id, name, description, enabled, schedule, retention_policy_id, compression_type, compression_level, created_at, updated_at, encryption_enabled, scheduled_since
+RETURNING id, name, description, enabled, schedule, retention_policy_id, compression_type, compression_level, created_at, updated_at, encryption_enabled, scheduled_since, drill_schedule
 `
 
 type CreateProfileParams struct {
@@ -86,6 +87,7 @@ type CreateProfileParams struct {
 	Description       pgtype.Text
 	Enabled           bool
 	Schedule          string
+	DrillSchedule     pgtype.Text
 	RetentionPolicyID pgtype.UUID
 	CompressionType   string
 	CompressionLevel  int32
@@ -98,6 +100,7 @@ func (q *Queries) CreateProfile(ctx context.Context, arg CreateProfileParams) (P
 		arg.Description,
 		arg.Enabled,
 		arg.Schedule,
+		arg.DrillSchedule,
 		arg.RetentionPolicyID,
 		arg.CompressionType,
 		arg.CompressionLevel,
@@ -117,6 +120,7 @@ func (q *Queries) CreateProfile(ctx context.Context, arg CreateProfileParams) (P
 		&i.UpdatedAt,
 		&i.EncryptionEnabled,
 		&i.ScheduledSince,
+		&i.DrillSchedule,
 	)
 	return i, err
 }
@@ -132,7 +136,7 @@ func (q *Queries) DeleteProfile(ctx context.Context, id pgtype.UUID) error {
 }
 
 const getProfile = `-- name: GetProfile :one
-SELECT id, name, description, enabled, schedule, retention_policy_id, compression_type, compression_level, created_at, updated_at, encryption_enabled, scheduled_since FROM profiles
+SELECT id, name, description, enabled, schedule, retention_policy_id, compression_type, compression_level, created_at, updated_at, encryption_enabled, scheduled_since, drill_schedule FROM profiles
 WHERE id = $1
 LIMIT 1
 `
@@ -153,6 +157,7 @@ func (q *Queries) GetProfile(ctx context.Context, id pgtype.UUID) (Profile, erro
 		&i.UpdatedAt,
 		&i.EncryptionEnabled,
 		&i.ScheduledSince,
+		&i.DrillSchedule,
 	)
 	return i, err
 }
@@ -208,7 +213,7 @@ func (q *Queries) GetProfileStorageProviderIDs(ctx context.Context, profileID pg
 }
 
 const listProfiles = `-- name: ListProfiles :many
-SELECT id, name, description, enabled, schedule, retention_policy_id, compression_type, compression_level, created_at, updated_at, encryption_enabled, scheduled_since FROM profiles
+SELECT id, name, description, enabled, schedule, retention_policy_id, compression_type, compression_level, created_at, updated_at, encryption_enabled, scheduled_since, drill_schedule FROM profiles
 ORDER BY name
 `
 
@@ -234,6 +239,7 @@ func (q *Queries) ListProfiles(ctx context.Context) ([]Profile, error) {
 			&i.UpdatedAt,
 			&i.EncryptionEnabled,
 			&i.ScheduledSince,
+			&i.DrillSchedule,
 		); err != nil {
 			return nil, err
 		}
@@ -246,7 +252,7 @@ func (q *Queries) ListProfiles(ctx context.Context) ([]Profile, error) {
 }
 
 const listProfilesPage = `-- name: ListProfilesPage :many
-SELECT id, name, description, enabled, schedule, retention_policy_id, compression_type, compression_level, created_at, updated_at, encryption_enabled, scheduled_since
+SELECT id, name, description, enabled, schedule, retention_policy_id, compression_type, compression_level, created_at, updated_at, encryption_enabled, scheduled_since, drill_schedule
 FROM profiles
 WHERE ($1::text IS NULL OR (name, id) > ($1, $2::uuid))
 ORDER BY name ASC, id ASC
@@ -281,6 +287,7 @@ func (q *Queries) ListProfilesPage(ctx context.Context, arg ListProfilesPagePara
 			&i.UpdatedAt,
 			&i.EncryptionEnabled,
 			&i.ScheduledSince,
+			&i.DrillSchedule,
 		); err != nil {
 			return nil, err
 		}
@@ -299,7 +306,7 @@ SET
     scheduled_since = CASE WHEN $2 THEN now() ELSE NULL END,
     updated_at = now()
 WHERE id = $1
-RETURNING id, name, description, enabled, schedule, retention_policy_id, compression_type, compression_level, created_at, updated_at, encryption_enabled, scheduled_since
+RETURNING id, name, description, enabled, schedule, retention_policy_id, compression_type, compression_level, created_at, updated_at, encryption_enabled, scheduled_since, drill_schedule
 `
 
 type SetProfileEnabledParams struct {
@@ -323,6 +330,7 @@ func (q *Queries) SetProfileEnabled(ctx context.Context, arg SetProfileEnabledPa
 		&i.UpdatedAt,
 		&i.EncryptionEnabled,
 		&i.ScheduledSince,
+		&i.DrillSchedule,
 	)
 	return i, err
 }
@@ -334,10 +342,11 @@ SET
     description = $3,
     enabled = $4,
     schedule = $5,
-    retention_policy_id = $6,
-    compression_type = $7,
-    compression_level = $8,
-    encryption_enabled = $9,
+    drill_schedule = $6,
+    retention_policy_id = $7,
+    compression_type = $8,
+    compression_level = $9,
+    encryption_enabled = $10,
     scheduled_since = CASE
         WHEN $4 AND (NOT enabled OR schedule <> $5) THEN now()
         WHEN $4 THEN scheduled_since
@@ -345,7 +354,7 @@ SET
     END,
     updated_at = now()
 WHERE id = $1
-RETURNING id, name, description, enabled, schedule, retention_policy_id, compression_type, compression_level, created_at, updated_at, encryption_enabled, scheduled_since
+RETURNING id, name, description, enabled, schedule, retention_policy_id, compression_type, compression_level, created_at, updated_at, encryption_enabled, scheduled_since, drill_schedule
 `
 
 type UpdateProfileParams struct {
@@ -354,6 +363,7 @@ type UpdateProfileParams struct {
 	Description       pgtype.Text
 	Enabled           bool
 	Schedule          string
+	DrillSchedule     pgtype.Text
 	RetentionPolicyID pgtype.UUID
 	CompressionType   string
 	CompressionLevel  int32
@@ -367,6 +377,7 @@ func (q *Queries) UpdateProfile(ctx context.Context, arg UpdateProfileParams) (P
 		arg.Description,
 		arg.Enabled,
 		arg.Schedule,
+		arg.DrillSchedule,
 		arg.RetentionPolicyID,
 		arg.CompressionType,
 		arg.CompressionLevel,
@@ -386,6 +397,7 @@ func (q *Queries) UpdateProfile(ctx context.Context, arg UpdateProfileParams) (P
 		&i.UpdatedAt,
 		&i.EncryptionEnabled,
 		&i.ScheduledSince,
+		&i.DrillSchedule,
 	)
 	return i, err
 }
