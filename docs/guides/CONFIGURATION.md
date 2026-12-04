@@ -301,6 +301,70 @@ supports custom endpoints and path-style access:
 `https://` and `http://`. This supports AWS S3, MinIO, Cloudflare R2 and other
 S3-compatible services.
 
+## SFTP storage
+
+An SFTP provider stores backups on any SSH server with the SFTP subsystem: a
+NAS, a VPS, or a hosted storage box. Create it through the API:
+
+```json
+{
+  "host": "storage.example.com",
+  "port": 22,
+  "user": "backup",
+  "private_key": "-----BEGIN OPENSSH PRIVATE KEY-----\n...\n-----END OPENSSH PRIVATE KEY-----\n",
+  "host_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA...",
+  "base_path": "backups/postgres"
+}
+```
+
+| Field | Required | Description |
+|---|---|---|
+| `host` | yes | Server name or address. |
+| `port` | no | Defaults to `22`. |
+| `user` | yes | Login name on the server. |
+| `private_key` | yes | Unencrypted OpenSSH or PEM private key. Stored in the provider config (encrypted at rest when `CONFIG_ENCRYPT_KEY` is set) and masked in API responses. |
+| `host_key` | yes | The server's public key, pinned. Connections fail if the server presents any other key. |
+| `base_path` | no | Remote root for all objects. Relative paths start at the login directory. |
+
+**Host keys are pinned, not trusted on first use.** Read the key before saving
+the provider and check its fingerprint with the server administrator:
+
+```bash
+backup-manager sftp-hostkey storage.example.com:22
+```
+
+The command prints a `host_key` line and its SHA-256 fingerprint. It does not
+log in. Password authentication is not supported; use a dedicated key with
+access only to `base_path`.
+
+Each storage operation opens its own SSH session. Backups, retention and
+recovery therefore need no long-lived connection on the server.
+
+Verify the provider after creating it:
+
+```bash
+curl -X POST -H "X-API-Key: $ADMIN_KEY" \
+  http://localhost:8080/api/v1/storage-providers/<id>/test
+```
+
+The test writes, reads back and deletes a small object under
+`backup-manager-probe/`. A failure returns `502` with the reason, for example a
+host key mismatch or a rejected key.
+
+Disaster recovery from SFTP passes the same settings on the command line,
+because the metadata database is gone:
+
+```bash
+backup-manager recover metadata --config config.yaml \
+  --sftp-host storage.example.com --sftp-port 22 --sftp-user backup \
+  --sftp-key-file /root/backup-key --sftp-host-key "ssh-ed25519 AAAA..." \
+  --sftp-path backups/postgres
+```
+
+Use `--sftp-key-file` rather than a key on the command line, so the key stays
+out of the process list. Once the metadata is restored, `recover data` reads the
+provider configuration from it and needs no SFTP flags.
+
 ## Restore behavior
 
 Restores are asynchronous and use the target database configured above.

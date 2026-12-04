@@ -23,7 +23,7 @@ target range: **PostgreSQL 13–18**.
 - Scheduled PostgreSQL logical backups via cron and manual triggers.
 - Archive verification and SHA-256 checksums before upload.
 - Age encryption (passphrase or X25519 keypair).
-- Multiple destinations per profile: local and S3-compatible.
+- Multiple destinations per profile: local, S3-compatible and SFTP (with pinned host keys).
 - GFS retention with pinned backups.
 - Asynchronous restores with logs, history and empty-target preflight.
 - Metadata snapshots embedded in every backup, plus local self-backup.

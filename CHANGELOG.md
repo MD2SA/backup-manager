@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **SFTP storage provider:** profiles can store backups on any SFTP server.
+  Connections use an unencrypted private key stored encrypted at rest, and the
+  server's host key is pinned in the provider config, so a changed key fails the
+  connection instead of being trusted silently. Uploads are written to a
+  temporary name and renamed into place. Metadata snapshots remain discoverable
+  for recovery.
+- **Provider test endpoint:** `POST /storage-providers/{id}/test` writes, reads
+  back and deletes a probe object to confirm that a provider works. It returns
+  `502` with the reason on failure.
+- **Host key helper:** `backup-manager sftp-hostkey HOST[:PORT]` prints a
+  server's host key and fingerprint so it can be verified before pinning.
+- **SFTP disaster recovery:** `recover metadata` accepts `--sftp-*` flags, so
+  snapshots can be restored from an SFTP server after the metadata database is
+  lost.
+
 ## [1.0.1] - 2026-11-11
 
 ### Security

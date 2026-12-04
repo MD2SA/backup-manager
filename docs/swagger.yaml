@@ -430,6 +430,7 @@ definitions:
         enum:
         - local
         - s3
+        - sftp
         type: string
     required:
     - config
@@ -449,6 +450,13 @@ definitions:
       type:
         type: string
       updated_at:
+        type: string
+    type: object
+  github_com_MD2SA_backup-manager_internal_api_dto.StorageTestResponse:
+    properties:
+      error:
+        type: string
+      status:
         type: string
     type: object
   github_com_MD2SA_backup-manager_internal_api_dto.UpdateUserRequest:
@@ -1481,7 +1489,8 @@ paths:
         Get a list of all configured storage providers.
         The 'config' field varies by 'type':
         - 'local': Use {"path": "/tmp/backups"} to define the base directory on the server.
-        - 's3': Use {"region": "us-east-1", "bucket": "my-backups", "access_key": "...", "secret_key": "..."} for AWS S3 compatible storage.
+        - 's3': Use {"region": "us-east-1", "bucket": "my-backups", "access_key": "...", "secret_key": "...", "endpoint": "https://minio:9000", "force_path_style": true, "use_ssl": true} for AWS S3 or compatible storage.
+        - 'sftp': Use {"host": "storage.example.com", "port": 22, "user": "backup", "private_key": "...", "host_key": "ssh-ed25519 AAAA...", "base_path": "backups"} for an SFTP server. The key is masked; host_key is public.
       parameters:
       - description: Page size (default 50, max 200)
         in: query
@@ -1517,6 +1526,7 @@ paths:
         You must specify a 'type' and its corresponding 'config' object:
         - 'local': Base directory for storing backups locally. Requires 'path'.
         - 's3': AWS S3 or compatible storage. Requires 'region', 'bucket', 'access_key', and 'secret_key'.
+        - 'sftp': An SFTP server. Requires 'host', 'user', 'private_key' (unencrypted) and 'host_key' (pinned, from 'backup-manager sftp-hostkey'). 'port' defaults to 22 and 'base_path' to the login directory.
       parameters:
       - description: Storage provider configuration
         in: body
@@ -1568,7 +1578,8 @@ paths:
         Update a storage provider's configuration by ID.
         Ensure the 'config' object matches the 'type':
         - 'local': {"path": "/tmp/backups"}
-        - 's3': {"region": "us-east-1", "bucket": "my-backups", "access_key": "...", "secret_key": "..."}
+        - 's3': {"region": "us-east-1", "bucket": "my-backups", "access_key": "...", "secret_key": "...", "endpoint": "https://minio:9000", "force_path_style": true, "use_ssl": true}
+        - 'sftp': {"host": "storage.example.com", "port": 22, "user": "backup", "private_key": "...", "host_key": "ssh-ed25519 AAAA...", "base_path": "backups"}
       parameters:
       - description: Provider ID
         in: path
@@ -1597,6 +1608,39 @@ paths:
           schema:
             $ref: '#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse'
       summary: Update an existing storage provider
+      tags:
+      - storage-providers
+  /storage-providers/{id}/test:
+    post:
+      description: |-
+        Write, read back and delete a small probe object on the provider to confirm
+        that credentials, host keys, paths and permissions work. The probe object is always removed.
+      parameters:
+      - description: Provider ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_MD2SA_backup-manager_internal_api_dto.StorageTestResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse'
+        "502":
+          description: Bad Gateway
+          schema:
+            $ref: '#/definitions/github_com_MD2SA_backup-manager_internal_api_dto.StorageTestResponse'
+      summary: Test a storage provider
       tags:
       - storage-providers
   /users:

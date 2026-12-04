@@ -1324,7 +1324,7 @@ const docTemplate = `{
         },
         "/storage-providers": {
             "get": {
-                "description": "Get a list of all configured storage providers.\nThe 'config' field varies by 'type':\n- 'local': Use {\"path\": \"/tmp/backups\"} to define the base directory on the server.\n- 's3': Use {\"region\": \"us-east-1\", \"bucket\": \"my-backups\", \"access_key\": \"...\", \"secret_key\": \"...\"} for AWS S3 compatible storage.",
+                "description": "Get a list of all configured storage providers.\nThe 'config' field varies by 'type':\n- 'local': Use {\"path\": \"/tmp/backups\"} to define the base directory on the server.\n- 's3': Use {\"region\": \"us-east-1\", \"bucket\": \"my-backups\", \"access_key\": \"...\", \"secret_key\": \"...\", \"endpoint\": \"https://minio:9000\", \"force_path_style\": true, \"use_ssl\": true} for AWS S3 or compatible storage.\n- 'sftp': Use {\"host\": \"storage.example.com\", \"port\": 22, \"user\": \"backup\", \"private_key\": \"...\", \"host_key\": \"ssh-ed25519 AAAA...\", \"base_path\": \"backups\"} for an SFTP server. The key is masked; host_key is public.",
                 "produces": [
                     "application/json"
                 ],
@@ -1368,7 +1368,7 @@ const docTemplate = `{
                 }
             },
             "post": {
-                "description": "Configure a new storage destination for backups.\nYou must specify a 'type' and its corresponding 'config' object:\n- 'local': Base directory for storing backups locally. Requires 'path'.\n- 's3': AWS S3 or compatible storage. Requires 'region', 'bucket', 'access_key', and 'secret_key'.",
+                "description": "Configure a new storage destination for backups.\nYou must specify a 'type' and its corresponding 'config' object:\n- 'local': Base directory for storing backups locally. Requires 'path'.\n- 's3': AWS S3 or compatible storage. Requires 'region', 'bucket', 'access_key', and 'secret_key'.\n- 'sftp': An SFTP server. Requires 'host', 'user', 'private_key' (unencrypted) and 'host_key' (pinned, from 'backup-manager sftp-hostkey'). 'port' defaults to 22 and 'base_path' to the login directory.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1414,7 +1414,7 @@ const docTemplate = `{
         },
         "/storage-providers/{id}": {
             "put": {
-                "description": "Update a storage provider's configuration by ID.\nEnsure the 'config' object matches the 'type':\n- 'local': {\"path\": \"/tmp/backups\"}\n- 's3': {\"region\": \"us-east-1\", \"bucket\": \"my-backups\", \"access_key\": \"...\", \"secret_key\": \"...\"}",
+                "description": "Update a storage provider's configuration by ID.\nEnsure the 'config' object matches the 'type':\n- 'local': {\"path\": \"/tmp/backups\"}\n- 's3': {\"region\": \"us-east-1\", \"bucket\": \"my-backups\", \"access_key\": \"...\", \"secret_key\": \"...\", \"endpoint\": \"https://minio:9000\", \"force_path_style\": true, \"use_ssl\": true}\n- 'sftp': {\"host\": \"storage.example.com\", \"port\": 22, \"user\": \"backup\", \"private_key\": \"...\", \"host_key\": \"ssh-ed25519 AAAA...\", \"base_path\": \"backups\"}",
                 "consumes": [
                     "application/json"
                 ],
@@ -1487,6 +1487,53 @@ const docTemplate = `{
                         "description": "Internal Server Error",
                         "schema": {
                             "$ref": "#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/storage-providers/{id}/test": {
+            "post": {
+                "description": "Write, read back and delete a small probe object on the provider to confirm\nthat credentials, host keys, paths and permissions work. The probe object is always removed.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "storage-providers"
+                ],
+                "summary": "Test a storage provider",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Provider ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_MD2SA_backup-manager_internal_api_dto.StorageTestResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse"
+                        }
+                    },
+                    "502": {
+                        "description": "Bad Gateway",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_MD2SA_backup-manager_internal_api_dto.StorageTestResponse"
                         }
                     }
                 }
@@ -2416,7 +2463,8 @@ const docTemplate = `{
                     "type": "string",
                     "enum": [
                         "local",
-                        "s3"
+                        "s3",
+                        "sftp"
                     ]
                 }
             }
@@ -2440,6 +2488,17 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_MD2SA_backup-manager_internal_api_dto.StorageTestResponse": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "type": "string"
+                },
+                "status": {
                     "type": "string"
                 }
             }

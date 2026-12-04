@@ -73,9 +73,14 @@ immediately with a restore ID; poll `GET /restores/{id}` for progress.
 
 ### Storage Providers
 *   `GET /storage-providers`: List all configured storage providers.
-*   `POST /storage-providers`: Add a new storage provider (e.g., S3, Local).
+*   `POST /storage-providers`: Add a new storage provider (`local`, `s3` or `sftp`).
 *   `PUT /storage-providers/{id}`: Update storage provider configuration.
 *   `DELETE /storage-providers/{id}`: Remove a storage provider.
+*   `POST /storage-providers/{id}/test`: Write, read back and delete a probe object. Returns `200` with `{"status":"ok"}`, or `502` with `{"status":"failed","error":"..."}`.
+
+SFTP providers take `host`, `port`, `user`, `private_key`, `host_key` and
+`base_path`. The private key is masked in responses; `host_key` is public and
+returned as stored. See [SFTP storage](CONFIGURATION.md#sftp-storage).
 
 ### Notification Providers
 *   `GET /notification-providers`: List all configured notification providers.

@@ -37,7 +37,7 @@ state.
 |---|---|
 | Target database | PostgreSQL 13–18 |
 | PostgreSQL client | 18.x in the container; newer clients can dump older servers |
-| Storage | local filesystem, S3 and S3-compatible |
+| Storage | local filesystem, S3 and S3-compatible, SFTP (pinned host keys) |
 | Notifications | Discord webhooks |
 | Authentication | API keys, single admin role |
 | Deployment | Docker, Docker Compose, binary |

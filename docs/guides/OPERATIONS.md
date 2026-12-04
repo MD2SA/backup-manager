@@ -154,6 +154,17 @@ gone, but the off-host recovery kit and remote backups survived.
    (the command searches `<storage.path>/meta/` and `<storage.path>/metadata/`)
    or pass `--file`.
 
+   For an SFTP provider, pass the connection details. Keep the key in a file and
+   pin the host key, obtained with `backup-manager sftp-hostkey HOST` and checked
+   against the fingerprint from the server administrator:
+
+   ```bash
+   backup-manager recover metadata --config ... \
+     --sftp-host storage.example.com --sftp-user backup \
+     --sftp-key-file /root/backup-key --sftp-host-key "ssh-ed25519 AAAA..." \
+     --sftp-path backups/postgres
+   ```
+
 3. Restore the data into an empty target database:
 
    ```bash

@@ -60,6 +60,14 @@ The test suite includes:
 The recovery integration test runs twice: once with the profile encryption
 passphrase and once with an Age X25519 identity.
 
+The SFTP provider tests (`internal/storage/sftp`) start an in-process SSH and
+SFTP server, so they run in the fast suite without Docker. They cover round
+trips, large objects, the not-found contract, recursive listing, hiding
+in-flight uploads, path traversal, host key mismatch, rejected keys and
+cancellation. The provider was also checked by hand against a containerised
+OpenSSH server (`atmoz/sftp`) for the test endpoint, backups, retention and
+disaster recovery.
+
 A separate integration test uses an in-memory S3-compatible server to cover the
 real AWS SDK upload/list/download paths:
 
