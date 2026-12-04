@@ -31,7 +31,9 @@ The project includes built-in Swagger documentation. To view it:
 
 `enabled=true` means the profile is scheduled. Several profiles may be enabled
 at the same time, each with its own schedule, storage providers and retention
-policy. Triggered backups are queued and executed serially.`
+policy. Triggered backups are queued and executed serially. Set
+`drill_schedule` (5-field cron) to run scheduled restore drills; leave it empty
+to disable them.`
 
 ### Executions
 *   `GET /executions`: List all backup executions in the system.
@@ -70,6 +72,18 @@ immediately with a restore ID; poll `GET /restores/{id}` for progress.
     rolls the restore back.
 *   Supported artifacts: plain SQL, gzip, PostgreSQL custom format, and Age
     encrypted variants.
+
+### Restore Drills
+*   `POST /profiles/{id}/drill`: Run a drill now (asynchronous, `202`). Body is optional: `{"execution_id": "...", "reset_baseline": false}`; defaults to the latest successful backup. `reset_baseline` records the current row counts as the new baseline after an intentional data reduction.
+*   `GET /restore-drills`: List drills across all profiles.
+*   `GET /restore-drills/{id}`: Get status, checks, per-table row counts and logs.
+*   `GET /profiles/{id}/restore-drills`: Drill history for one profile.
+
+A drill restores the backup into an ephemeral `bm_drill_<random>` database,
+checks that the expected tables and rows are present, and drops the database.
+It requires the backup or restore user to have `CREATEDB`. A failed check is
+recorded as `status: "failed"`; it does not change the backup status. See
+[Restore drills](CONFIGURATION.md#restore-drills).
 
 ### Storage Providers
 *   `GET /storage-providers`: List all configured storage providers.

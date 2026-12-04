@@ -60,6 +60,11 @@ The test suite includes:
 The recovery integration test runs twice: once with the profile encryption
 passphrase and once with an Age X25519 identity.
 
+The restore drill integration test (`internal/drill`) creates a source database
+with two tables, dumps it, runs the drill engine against a real PostgreSQL
+server and asserts that the table counts are correct, the checks pass and the
+ephemeral database is dropped. It runs in the PostgreSQL 13–18 matrix.
+
 A separate integration test uses an in-memory S3-compatible server to cover the
 real AWS SDK upload/list/download paths:
 

@@ -106,6 +106,65 @@ definitions:
     - email
     - name
     type: object
+  github_com_MD2SA_backup-manager_internal_api_dto.DrillPage:
+    properties:
+      has_more:
+        type: boolean
+      items:
+        items:
+          $ref: '#/definitions/github_com_MD2SA_backup-manager_internal_api_dto.DrillResponse'
+        type: array
+      next_cursor:
+        type: string
+    type: object
+  github_com_MD2SA_backup-manager_internal_api_dto.DrillRequest:
+    properties:
+      execution_id:
+        type: string
+      reset_baseline:
+        type: boolean
+    type: object
+  github_com_MD2SA_backup-manager_internal_api_dto.DrillResponse:
+    properties:
+      checks: {}
+      created_at:
+        type: string
+      database_name:
+        type: string
+      duration:
+        type: string
+      error_message:
+        type: string
+      execution_id:
+        type: string
+      finished_at:
+        type: string
+      id:
+        type: string
+      logs:
+        items:
+          type: string
+        type: array
+      profile_id:
+        type: string
+      request_id:
+        type: string
+      requested_by_key_id:
+        type: string
+      requested_by_user_id:
+        type: string
+      reset_baseline:
+        type: boolean
+      row_count:
+        type: integer
+      started_at:
+        type: string
+      status:
+        type: string
+      table_count:
+        type: integer
+      table_counts: {}
+    type: object
   github_com_MD2SA_backup-manager_internal_api_dto.ExecutionPage:
     properties:
       has_more:
@@ -231,6 +290,8 @@ definitions:
         type: string
       description:
         type: string
+      drill_schedule:
+        type: string
       enabled:
         type: boolean
       encryption_enabled:
@@ -266,6 +327,8 @@ definitions:
       created_at:
         type: string
       description:
+        type: string
+      drill_schedule:
         type: string
       enabled:
         type: boolean
@@ -1230,6 +1293,51 @@ paths:
       summary: Disable scheduling for a profile
       tags:
       - profiles
+  /profiles/{id}/drill:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Restore the latest successful backup of a profile into an ephemeral
+        database, verify its tables and row counts, and drop the database.
+        Pass "execution_id" to drill a specific successful execution.
+      parameters:
+      - description: Profile ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Drill options
+        in: body
+        name: request
+        schema:
+          $ref: '#/definitions/github_com_MD2SA_backup-manager_internal_api_dto.DrillRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_MD2SA_backup-manager_internal_api_dto.DrillResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse'
+      summary: Run a restore drill now
+      tags:
+      - restore-drills
   /profiles/{id}/executions:
     get:
       description: |-
@@ -1269,6 +1377,45 @@ paths:
       summary: List executions for a specific profile
       tags:
       - executions
+  /profiles/{id}/restore-drills:
+    get:
+      description: Get the restore drill history of one profile, newest first.
+      parameters:
+      - description: Profile ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Page size (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: Opaque next cursor
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_MD2SA_backup-manager_internal_api_dto.DrillPage'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse'
+      summary: List restore drills for a profile
+      tags:
+      - restore-drills
   /profiles/{id}/run:
     post:
       description: |-
@@ -1290,6 +1437,67 @@ paths:
       summary: Run a backup profile immediately
       tags:
       - profiles
+  /restore-drills:
+    get:
+      description: Get the restore drill history across all profiles, newest first.
+      parameters:
+      - description: Page size (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: Opaque next cursor
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_MD2SA_backup-manager_internal_api_dto.DrillPage'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse'
+      summary: List restore drills
+      tags:
+      - restore-drills
+  /restore-drills/{id}:
+    get:
+      description: Get the status, checks and logs of one restore drill.
+      parameters:
+      - description: Drill ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_MD2SA_backup-manager_internal_api_dto.DrillResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse'
+      summary: Get a restore drill
+      tags:
+      - restore-drills
   /restores:
     get:
       description: Get the global restore history, newest first.
@@ -1481,7 +1689,7 @@ paths:
         Get a list of all configured storage providers.
         The 'config' field varies by 'type':
         - 'local': Use {"path": "/tmp/backups"} to define the base directory on the server.
-        - 's3': Use {"region": "us-east-1", "bucket": "my-backups", "access_key": "...", "secret_key": "..."} for AWS S3 compatible storage.
+        - 's3': Use {"region": "us-east-1", "bucket": "my-backups", "access_key": "...", "secret_key": "...", "endpoint": "https://minio:9000", "force_path_style": true, "use_ssl": true} for AWS S3 or compatible storage.
       parameters:
       - description: Page size (default 50, max 200)
         in: query
@@ -1568,7 +1776,7 @@ paths:
         Update a storage provider's configuration by ID.
         Ensure the 'config' object matches the 'type':
         - 'local': {"path": "/tmp/backups"}
-        - 's3': {"region": "us-east-1", "bucket": "my-backups", "access_key": "...", "secret_key": "..."}
+        - 's3': {"region": "us-east-1", "bucket": "my-backups", "access_key": "...", "secret_key": "...", "endpoint": "https://minio:9000", "force_path_style": true, "use_ssl": true}
       parameters:
       - description: Provider ID
         in: path

@@ -37,6 +37,24 @@ groups:
           summary: "Restore falhado nos últimos 60 minutos"
           description: "Inspeciona GET /api/v1/restores/{id} antes de tentar novamente."
 
+      - alert: BackupManagerDrillFailed
+        expr: increase(backup_manager_restore_drills_total{status="failed"}[1h]) > 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Restore drill falhado nos últimos 60 minutos"
+          description: "O backup mais recente pode não ser restaurável. Inspeciona GET /api/v1/restore-drills/{id}."
+
+      - alert: BackupManagerDrillStale
+        expr: time() - backup_manager_restore_drill_last_success_timestamp_seconds > 8 * 24 * 3600
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Sem restore drill bem-sucedido há mais de 8 dias ({{ $labels.profile_id }})"
+          description: "Confirma o drill_schedule do perfil e o estado do scheduler."
+
       - alert: BackupManagerAuthFailures
         expr: increase(backup_manager_auth_failures_total[5m]) > 20
         for: 5m

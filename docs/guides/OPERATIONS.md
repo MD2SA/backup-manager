@@ -45,6 +45,9 @@ Important series:
 - `backup_manager_last_success_timestamp_seconds`
 - `backup_manager_restores_total{status}`
 - `backup_manager_restore_duration_seconds`
+- `backup_manager_restore_drills_total{profile_id,status}`
+- `backup_manager_restore_drill_duration_seconds`
+- `backup_manager_restore_drill_last_success_timestamp_seconds{profile_id}`
 - `backup_manager_queue_depth`
 - `backup_manager_scheduler_jobs`
 - `backup_manager_active_profiles`
@@ -80,6 +83,18 @@ groups:
         expr: increase(backup_manager_auth_failures_total[5m]) > 20
         for: 5m
         labels: { severity: warning }
+
+      - alert: BackupManagerDrillFailed
+        expr: increase(backup_manager_restore_drills_total{status="failed"}[1h]) > 0
+        labels: { severity: critical }
+        annotations:
+          summary: "restore drill failed; the latest backup may not be restorable"
+
+      - alert: BackupManagerDrillStale
+        expr: time() - backup_manager_restore_drill_last_success_timestamp_seconds > 8 * 24 * 3600
+        labels: { severity: warning }
+        annotations:
+          summary: "no passing restore drill in 8 days"
 ```
 
 ## Audit retention
@@ -117,6 +132,21 @@ Verify the latest backup without touching production:
 backup-manager verify --config /etc/backup-manager/config.yaml --execution <id>
 backup-manager verify --config ... --profile <id> --latest 5
 ```
+
+Run a restore drill, which restores into a temporary database, checks table and
+row counts and drops the database:
+
+```bash
+backup-manager drill --config ... --profile <id>
+backup-manager drill --config ... --profile <id> --execution <id>
+```
+
+Scheduled drills are configured per profile with `drill_schedule`
+(`POST /profiles/{id}/drill` runs one on demand). A drill that fails its checks
+appears in the API as `failed` with the failing check in `checks` and
+`error_message`; it does not change the backup's status. See
+[Restore drills](CONFIGURATION.md#restore-drills) for setup and the
+`CREATEDB` requirement.
 
 Verify and apply to an empty scratch database (a real restore drill):
 

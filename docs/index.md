@@ -26,6 +26,7 @@ target range: **PostgreSQL 13–18**.
 - Multiple destinations per profile: local and S3-compatible.
 - GFS retention with pinned backups.
 - Asynchronous restores with logs, history and empty-target preflight.
+- Scheduled restore drills into ephemeral databases, with table and row-count checks.
 - Metadata snapshots embedded in every backup, plus local self-backup.
 - `verify`, `recover metadata` and `recover data` CLI workflows.
 - Discord notifications, including overdue profiles.

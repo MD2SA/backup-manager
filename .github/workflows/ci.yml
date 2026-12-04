@@ -68,6 +68,11 @@ jobs:
           BACKUP_MANAGER_TEST_DSN: postgres://postgres:postgres@127.0.0.1:5432/postgres?sslmode=disable
         run: go test ./internal/backup -run TestRestoreIntegration_Postgres -v -count=1
 
+      - name: Restore drill integration test
+        env:
+          BACKUP_MANAGER_TEST_DSN: postgres://postgres:postgres@127.0.0.1:5432/postgres?sslmode=disable
+        run: go test ./internal/drill -run TestDrillIntegration_Postgres -v -count=1
+
       - name: Auth integration test
         env:
           BACKUP_MANAGER_TEST_DSN: postgres://postgres:postgres@127.0.0.1:5432/postgres?sslmode=disable

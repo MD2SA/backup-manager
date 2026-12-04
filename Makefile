@@ -80,7 +80,7 @@ test:
 test-integration:
 	@test -n "$(BACKUP_MANAGER_TEST_DSN)" || (echo "Set BACKUP_MANAGER_TEST_DSN to a disposable PostgreSQL DSN"; exit 1)
 	BACKUP_MANAGER_TEST_DSN="$(BACKUP_MANAGER_TEST_DSN)" go test \
-		./internal/backup ./internal/auth ./internal/repository ./internal/database ./internal/recovery \
+		./internal/backup ./internal/auth ./internal/repository ./internal/database ./internal/recovery ./internal/drill \
 		-run 'Integration|InstanceLock' -count=1
 
 recovery-drill:

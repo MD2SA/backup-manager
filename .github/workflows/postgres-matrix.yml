@@ -8,6 +8,7 @@ on:
     paths:
       - "internal/backup/**"
       - "internal/recovery/**"
+      - "internal/drill/**"
       - "internal/database/**"
       - "internal/config/**"
       - "internal/metarestore/**"
@@ -60,6 +61,7 @@ jobs:
           set -euo pipefail
           go test -c -o "${RUNNER_TEMP}/recovery.test" ./internal/recovery
           go test -c -o "${RUNNER_TEMP}/backup.test" ./internal/backup
+          go test -c -o "${RUNNER_TEMP}/drill.test" ./internal/drill
 
       # Run the tests inside the matching postgres image so pg_dump, pg_restore
       # and psql always match the server major version. This avoids installing
@@ -89,3 +91,16 @@ jobs:
             --entrypoint /recovery.test \
             "postgres:${{ matrix.postgres }}-alpine" \
             -test.run 'TestRecoveryIntegration_(Postgres|S3)' -test.v -test.count=1
+
+      - name: Restore drill integration
+        env:
+          BACKUP_MANAGER_TEST_DSN: postgres://postgres:postgres@127.0.0.1:5432/postgres?sslmode=disable
+        run: |
+          docker run --rm --network host \
+            -e BACKUP_MANAGER_TEST_DSN \
+            -v "${GITHUB_WORKSPACE}:/src:ro" \
+            -v "${RUNNER_TEMP}/drill.test:/drill.test:ro" \
+            -w /src/internal/drill \
+            --entrypoint /drill.test \
+            "postgres:${{ matrix.postgres }}-alpine" \
+            -test.run TestDrillIntegration_Postgres -test.v -test.count=1

@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Scheduled restore drills:** profiles accept an optional `drill_schedule`.
+  On that cron, Backup Manager restores the latest successful backup into an
+  ephemeral `bm_drill_<random>` database, verifies the checksum, confirms that
+  the previously seen tables are present and that no table lost more than half
+  of its rows, then drops the database. Drills share the serial queue and the
+  target database gate with backups and restores. Results, checks, per-table
+  row counts and logs are exposed through `POST /profiles/{id}/drill`,
+  `GET /restore-drills`, `GET /restore-drills/{id}` and
+  `GET /profiles/{id}/restore-drills`, plus `backup-manager drill`. New
+  `drill_passed` / `drill_failed` notifications and restore drill Prometheus
+  metrics were added. Drills reuse `target_database.restore_user` and need
+  `CREATEDB`; `config check --connect` verifies it.
+
 ## [1.0.1] - 2026-11-11
 
 ### Security

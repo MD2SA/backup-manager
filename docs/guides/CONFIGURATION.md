@@ -212,7 +212,8 @@ target_database:
 
 When `restore_user` is set, `pg_dump` continues to use the backup user while
 `psql`/`pg_restore` use the restore user. Without it, both use the same
-credentials.
+credentials. Restore drills also use the restore user and require `CREATEDB`
+to create their temporary database (see [Restore drills](#restore-drills)).
 
 `sslmode` is applied to `pg_dump`, `psql` and `pg_restore` (via `PGSSLMODE`).
 
@@ -500,6 +501,86 @@ change scheduling. Changes are applied to the running scheduler immediately.
 New backup objects are stored under
 `<storage.path>/<profile-slug>-<profile-id-prefix>/...`, keeping profiles with
 similar names isolated.
+
+## Restore drills
+
+A restore drill proves that a backup can actually be restored. On a per-profile
+schedule, Backup Manager creates a temporary database, restores the latest
+successful backup into it, checks the result and drops the database again.
+
+Configure it with one field on the profile:
+
+```json
+{
+  "drill_schedule": "0 3 * * 0"
+}
+```
+
+An empty `drill_schedule` disables drills for that profile. Drills only run
+while the profile is enabled, and they are queued on the same serial worker as
+backups so the target server never handles a dump and a drill at the same
+time.
+
+What a drill checks:
+
+- the artifact downloads, decrypts and passes its SHA-256 checksum;
+- the restore completes;
+- at least one user table exists;
+- every table seen in the previous passing drill still exists;
+- no table lost more than half of its rows.
+
+The first drill records a baseline and always passes when the restore works.
+Later drills compare against that baseline, so an empty or truncated dump is
+reported as a failure instead of a success. Results, checks, per-table row
+counts and logs are available through the API and the CLI.
+
+Drill history is kept when retention prunes the backup it referenced, so the
+row-count baseline survives. In that case the drill's `execution_id` is empty.
+
+After an intentional data reduction (for example, archiving old rows or
+dropping a table), the next drill will fail the row-count check. Run it once
+with `reset_baseline` to record the current counts as the new baseline:
+
+```bash
+curl -X POST -H "X-API-Key: $ADMIN_KEY" -H "Content-Type: application/json" \
+  -d '{"reset_baseline": true}' \
+  http://localhost:8080/api/v1/profiles/<profile-id>/drill
+
+backup-manager drill --config ... --profile <id> --reset-baseline
+```
+
+The temporary database is named `bm_drill_<random>` and is always dropped,
+including after a failed restore. Databases left behind by a crash are removed
+at the next startup.
+
+Requirements:
+
+- `target_database` must be configured;
+- the user that runs drills must be allowed to create databases. Drills use
+  `target_database.restore_user` when it is set, otherwise the backup user.
+  Grant it `CREATEDB`:
+
+  ```sql
+  ALTER ROLE restore_admin CREATEDB;
+  ```
+
+`config check --connect` verifies the privilege when at least one enabled
+profile has a drill schedule. Drills are bounded by
+`operations.restore_timeout`.
+
+Run one on demand:
+
+```bash
+curl -X POST -H "X-API-Key: $ADMIN_KEY" \
+  http://localhost:8080/api/v1/profiles/<profile-id>/drill
+
+backup-manager drill --config /etc/backup-manager/config.yaml --profile <profile-id>
+```
+
+A drill that fails its checks is recorded as `failed`, sends a
+`drill_failed` notification to the profile's notification providers and is
+exported through `backup_manager_restore_drills_total`. A failed drill does not
+mark the backup as failed.
 
 ## Metadata disaster recovery
 

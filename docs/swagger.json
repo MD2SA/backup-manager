@@ -971,6 +971,70 @@
                 }
             }
         },
+        "/profiles/{id}/drill": {
+            "post": {
+                "description": "Restore the latest successful backup of a profile into an ephemeral\ndatabase, verify its tables and row counts, and drop the database.\nPass \"execution_id\" to drill a specific successful execution.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "restore-drills"
+                ],
+                "summary": "Run a restore drill now",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Profile ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Drill options",
+                        "name": "request",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_MD2SA_backup-manager_internal_api_dto.DrillRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_MD2SA_backup-manager_internal_api_dto.DrillResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/profiles/{id}/executions": {
             "get": {
                 "description": "Get a history of all backup executions for a profile.\nResults are sorted by creation date (newest first).\nStatus can be: pending, running, success, failed.\nThe 'logs' field contains an array of strings formatted as 'TIMESTAMP: MESSAGE'.",
@@ -1024,6 +1088,65 @@
                 }
             }
         },
+        "/profiles/{id}/restore-drills": {
+            "get": {
+                "description": "Get the restore drill history of one profile, newest first.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "restore-drills"
+                ],
+                "summary": "List restore drills for a profile",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Profile ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Page size (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Opaque next cursor",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_MD2SA_backup-manager_internal_api_dto.DrillPage"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/profiles/{id}/run": {
             "post": {
                 "description": "Trigger an asynchronous backup execution for a specific profile now.\nThis bypasses the schedule and enqueues the job in the runner.",
@@ -1046,6 +1169,99 @@
                     },
                     "400": {
                         "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/restore-drills": {
+            "get": {
+                "description": "Get the restore drill history across all profiles, newest first.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "restore-drills"
+                ],
+                "summary": "List restore drills",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Page size (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Opaque next cursor",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_MD2SA_backup-manager_internal_api_dto.DrillPage"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/restore-drills/{id}": {
+            "get": {
+                "description": "Get the status, checks and logs of one restore drill.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "restore-drills"
+                ],
+                "summary": "Get a restore drill",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Drill ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_MD2SA_backup-manager_internal_api_dto.DrillResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
                         "schema": {
                             "$ref": "#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse"
                         }
@@ -1318,7 +1534,7 @@
         },
         "/storage-providers": {
             "get": {
-                "description": "Get a list of all configured storage providers.\nThe 'config' field varies by 'type':\n- 'local': Use {\"path\": \"/tmp/backups\"} to define the base directory on the server.\n- 's3': Use {\"region\": \"us-east-1\", \"bucket\": \"my-backups\", \"access_key\": \"...\", \"secret_key\": \"...\"} for AWS S3 compatible storage.",
+                "description": "Get a list of all configured storage providers.\nThe 'config' field varies by 'type':\n- 'local': Use {\"path\": \"/tmp/backups\"} to define the base directory on the server.\n- 's3': Use {\"region\": \"us-east-1\", \"bucket\": \"my-backups\", \"access_key\": \"...\", \"secret_key\": \"...\", \"endpoint\": \"https://minio:9000\", \"force_path_style\": true, \"use_ssl\": true} for AWS S3 or compatible storage.",
                 "produces": [
                     "application/json"
                 ],
@@ -1408,7 +1624,7 @@
         },
         "/storage-providers/{id}": {
             "put": {
-                "description": "Update a storage provider's configuration by ID.\nEnsure the 'config' object matches the 'type':\n- 'local': {\"path\": \"/tmp/backups\"}\n- 's3': {\"region\": \"us-east-1\", \"bucket\": \"my-backups\", \"access_key\": \"...\", \"secret_key\": \"...\"}",
+                "description": "Update a storage provider's configuration by ID.\nEnsure the 'config' object matches the 'type':\n- 'local': {\"path\": \"/tmp/backups\"}\n- 's3': {\"region\": \"us-east-1\", \"bucket\": \"my-backups\", \"access_key\": \"...\", \"secret_key\": \"...\", \"endpoint\": \"https://minio:9000\", \"force_path_style\": true, \"use_ssl\": true}",
                 "consumes": [
                     "application/json"
                 ],
@@ -1921,6 +2137,95 @@
                 }
             }
         },
+        "github_com_MD2SA_backup-manager_internal_api_dto.DrillPage": {
+            "type": "object",
+            "properties": {
+                "has_more": {
+                    "type": "boolean"
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_MD2SA_backup-manager_internal_api_dto.DrillResponse"
+                    }
+                },
+                "next_cursor": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_MD2SA_backup-manager_internal_api_dto.DrillRequest": {
+            "type": "object",
+            "properties": {
+                "execution_id": {
+                    "type": "string"
+                },
+                "reset_baseline": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "github_com_MD2SA_backup-manager_internal_api_dto.DrillResponse": {
+            "type": "object",
+            "properties": {
+                "checks": {},
+                "created_at": {
+                    "type": "string"
+                },
+                "database_name": {
+                    "type": "string"
+                },
+                "duration": {
+                    "type": "string"
+                },
+                "error_message": {
+                    "type": "string"
+                },
+                "execution_id": {
+                    "type": "string"
+                },
+                "finished_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "logs": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "profile_id": {
+                    "type": "string"
+                },
+                "request_id": {
+                    "type": "string"
+                },
+                "requested_by_key_id": {
+                    "type": "string"
+                },
+                "requested_by_user_id": {
+                    "type": "string"
+                },
+                "reset_baseline": {
+                    "type": "boolean"
+                },
+                "row_count": {
+                    "type": "integer"
+                },
+                "started_at": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "table_count": {
+                    "type": "integer"
+                },
+                "table_counts": {}
+            }
+        },
         "github_com_MD2SA_backup-manager_internal_api_dto.ExecutionPage": {
             "type": "object",
             "properties": {
@@ -2117,6 +2422,9 @@
                 "description": {
                     "type": "string"
                 },
+                "drill_schedule": {
+                    "type": "string"
+                },
                 "enabled": {
                     "type": "boolean"
                 },
@@ -2160,6 +2468,9 @@
                     "type": "string"
                 },
                 "description": {
+                    "type": "string"
+                },
+                "drill_schedule": {
                     "type": "string"
                 },
                 "enabled": {

@@ -154,6 +154,7 @@ restores share a target database gate and never overlap.
 | Encryption | Age passphrase or X25519 keypair, encrypted provider credentials at rest |
 | Retention | GFS hourly/daily/weekly/monthly/yearly, pinned backups, per-provider cleanup |
 | Restore | asynchronous jobs, checksum verification, empty-target preflight, logs and history |
+| Restore drills | scheduled proof-of-restore into ephemeral databases, with table and row-count checks |
 | Recovery | `verify`, `recover metadata`, `recover data`, local/S3 discovery and artifact-only recovery |
 | Operations | overdue detection, Discord alerts, Prometheus metrics, audit log, version endpoint |
 | Security | API keys, rate limiting, CORS, trusted proxies, request IDs, production config gate |
