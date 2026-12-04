@@ -60,6 +60,16 @@ type ExecutionStorage struct {
 	UploadedAt  pgtype.Timestamptz
 }
 
+type ExecutionVerification struct {
+	ExecutionID      pgtype.UUID
+	ProviderID       pgtype.UUID
+	Status           string
+	ChecksumVerified bool
+	CheckedAt        pgtype.Timestamptz
+	DurationMs       int64
+	ErrorMessage     pgtype.Text
+}
+
 type NotificationProvider struct {
 	ID        pgtype.UUID
 	Name      string
