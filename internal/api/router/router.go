@@ -39,6 +39,7 @@ func New(
 	ready func(context.Context) error,
 	onTrigger func(pgtype.UUID) error,
 	onRestore func(context.Context, pgtype.UUID, service.RestoreOptions) (db.Restore, error),
+	onProbeStorage func(context.Context, pgtype.UUID) error,
 	onSchedulerSync func(context.Context) error,
 ) *chi.Mux {
 	r := chi.NewRouter()
@@ -66,7 +67,7 @@ func New(
 		OnSchedulerSync: onSchedulerSync,
 	}
 	executionHandler := &handlers.ExecutionHandler{Repo: repo}
-	providerHandler := &handlers.ProviderHandler{Repo: repo}
+	providerHandler := &handlers.ProviderHandler{Repo: repo, ProbeStorage: onProbeStorage}
 	monitorHandler := &handlers.MonitorHandler{Service: monitorService, Metrics: metricsService}
 	restoreHandler := &handlers.RestoreHandler{Repo: repo, Enqueue: onRestore}
 	retentionHandler := &handlers.RetentionHandler{Repo: repo}
@@ -132,6 +133,7 @@ func New(
 			r.Route("/{id}", func(r chi.Router) {
 				r.Put("/", providerHandler.UpdateStorage)
 				r.Delete("/", providerHandler.DeleteStorage)
+				r.Post("/test", providerHandler.TestStorage)
 			})
 		})
 

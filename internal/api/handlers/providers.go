@@ -1,7 +1,9 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 
 	"github.com/MD2SA/backup-manager/internal/api/dto"
@@ -11,10 +13,14 @@ import (
 	"github.com/MD2SA/backup-manager/internal/repository"
 	"github.com/MD2SA/backup-manager/internal/repository/db"
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type ProviderHandler struct {
 	Repo repository.Repository
+	// ProbeStorage runs a connectivity probe against a storage provider.
+	ProbeStorage func(ctx context.Context, id pgtype.UUID) error
 }
 
 // List storage providers
@@ -23,6 +29,7 @@ type ProviderHandler struct {
 // @Description The 'config' field varies by 'type':
 // @Description - 'local': Use {"path": "/tmp/backups"} to define the base directory on the server.
 // @Description - 's3': Use {"region": "us-east-1", "bucket": "my-backups", "access_key": "...", "secret_key": "...", "endpoint": "https://minio:9000", "force_path_style": true, "use_ssl": true} for AWS S3 or compatible storage.
+// @Description - 'sftp': Use {"host": "storage.example.com", "port": 22, "user": "backup", "private_key": "...", "host_key": "ssh-ed25519 AAAA...", "base_path": "backups"} for an SFTP server. The key is masked; host_key is public.
 // @Tags storage-providers
 // @Produce json
 // @Param limit query int false "Page size (default 50, max 200)"
@@ -74,6 +81,7 @@ func (h *ProviderHandler) ListStorage(w http.ResponseWriter, r *http.Request) {
 // @Description You must specify a 'type' and its corresponding 'config' object:
 // @Description - 'local': Base directory for storing backups locally. Requires 'path'.
 // @Description - 's3': AWS S3 or compatible storage. Requires 'region', 'bucket', 'access_key', and 'secret_key'.
+// @Description - 'sftp': An SFTP server. Requires 'host', 'user', 'private_key' (unencrypted) and 'host_key' (pinned, from 'backup-manager sftp-hostkey'). 'port' defaults to 22 and 'base_path' to the login directory.
 // @Tags storage-providers
 // @Accept json
 // @Produce json
@@ -114,6 +122,7 @@ func (h *ProviderHandler) CreateStorage(w http.ResponseWriter, r *http.Request) 
 // @Description Ensure the 'config' object matches the 'type':
 // @Description - 'local': {"path": "/tmp/backups"}
 // @Description - 's3': {"region": "us-east-1", "bucket": "my-backups", "access_key": "...", "secret_key": "...", "endpoint": "https://minio:9000", "force_path_style": true, "use_ssl": true}
+// @Description - 'sftp': {"host": "storage.example.com", "port": 22, "user": "backup", "private_key": "...", "host_key": "ssh-ed25519 AAAA...", "base_path": "backups"}
 // @Tags storage-providers
 // @Accept json
 // @Produce json
@@ -358,4 +367,44 @@ func (h *ProviderHandler) DeleteNotification(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	apiutil.Success(w, http.StatusNoContent, nil)
+}
+
+// Test storage provider
+// @Summary Test a storage provider
+// @Description Write, read back and delete a small probe object on the provider to confirm
+// @Description that credentials, host keys, paths and permissions work. The probe object is always removed.
+// @Tags storage-providers
+// @Produce json
+// @Param id path string true "Provider ID"
+// @Success 200 {object} dto.StorageTestResponse
+// @Failure 400 {object} apiutil.ErrorResponse
+// @Failure 404 {object} apiutil.ErrorResponse
+// @Failure 502 {object} dto.StorageTestResponse
+// @Router /storage-providers/{id}/test [post]
+func (h *ProviderHandler) TestStorage(w http.ResponseWriter, r *http.Request) {
+	id, err := pgutil.ParseUUID(chi.URLParam(r, "id"))
+	if err != nil {
+		apiutil.Error(w, http.StatusBadRequest, "Invalid provider ID")
+		return
+	}
+	if _, err := h.Repo.GetStorageProvider(r.Context(), id); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			apiutil.Error(w, http.StatusNotFound, "Storage provider not found")
+			return
+		}
+		apiutil.InternalError(w, err)
+		return
+	}
+	if h.ProbeStorage == nil {
+		apiutil.Error(w, http.StatusServiceUnavailable, "storage provider tests are not configured")
+		return
+	}
+
+	if err := h.ProbeStorage(r.Context(), id); err != nil {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadGateway)
+		_ = json.NewEncoder(w).Encode(dto.StorageTestResponse{Status: "failed", Error: err.Error()})
+		return
+	}
+	apiutil.Success(w, http.StatusOK, dto.StorageTestResponse{Status: "ok"})
 }

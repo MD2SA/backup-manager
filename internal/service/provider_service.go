@@ -74,3 +74,13 @@ func (s *ProviderService) ResolveNotificationProvider(ctx context.Context, id pg
 
 	return provider, nil
 }
+
+// TestStorageProvider resolves a storage provider and runs a write, read and
+// delete probe against it. It is used by the provider test endpoint.
+func (s *ProviderService) TestStorageProvider(ctx context.Context, id pgtype.UUID) error {
+	provider, err := s.ResolveStorageProvider(ctx, id)
+	if err != nil {
+		return err
+	}
+	return storage.Probe(ctx, provider)
+}
