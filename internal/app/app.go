@@ -12,6 +12,7 @@ import (
 	"github.com/MD2SA/backup-manager/internal/backup"
 	"github.com/MD2SA/backup-manager/internal/config"
 	"github.com/MD2SA/backup-manager/internal/database"
+	"github.com/MD2SA/backup-manager/internal/integrity"
 	"github.com/MD2SA/backup-manager/internal/logger"
 	"github.com/MD2SA/backup-manager/internal/maintenance"
 	"github.com/MD2SA/backup-manager/internal/metrics"
@@ -27,25 +28,26 @@ import (
 )
 
 type App struct {
-	Config          config.Config
-	Logger          *slog.Logger
-	DB              *pgxpool.Pool
-	Router          http.Handler
-	Repo            repository.Repository
-	Scheduler       *scheduler.Scheduler
-	Runner          *backup.BackupRunner
-	Retention       *retention.Engine
-	Monitor         *monitor.Service
-	BackupService   *service.BackupService
-	RestoreService  *service.RestoreService
-	AuthService     *auth.Service
-	RestoreRunner   *backup.RestoreRunner
-	ProviderService *service.ProviderService
-	MetadataBackup  *selfbackup.Service
-	Maintenance     *maintenance.Service
-	OverdueNotifier *service.OverdueNotifier
-	Metrics         *metrics.Metrics
-	InstanceLock    *database.InstanceLock
+	Config           config.Config
+	Logger           *slog.Logger
+	DB               *pgxpool.Pool
+	Router           http.Handler
+	Repo             repository.Repository
+	Scheduler        *scheduler.Scheduler
+	Runner           *backup.BackupRunner
+	Retention        *retention.Engine
+	Monitor          *monitor.Service
+	BackupService    *service.BackupService
+	RestoreService   *service.RestoreService
+	AuthService      *auth.Service
+	RestoreRunner    *backup.RestoreRunner
+	ProviderService  *service.ProviderService
+	MetadataBackup   *selfbackup.Service
+	Maintenance      *maintenance.Service
+	OverdueNotifier  *service.OverdueNotifier
+	IntegrityChecker *integrity.Checker
+	Metrics          *metrics.Metrics
+	InstanceLock     *database.InstanceLock
 }
 
 // Options allows the caller to pass resources that must be acquired before
@@ -89,22 +91,24 @@ func NewWithOptions(ctx context.Context, cfg config.Config, opts Options) (*App,
 	backupService := service.NewBackupService(repo, providerService, retentionEngine, monitorService, cfg, log, gate, notifier, metricsService)
 	restoreService := service.NewRestoreService(repo, providerService, cfg, log, gate, notifier, metricsService)
 	overdueNotifier := service.NewOverdueNotifier(log, monitorService, repo, notifier, cfg.OverdueNotifyInterval, cfg.OverdueNotifyRepeat)
+	integrityChecker := integrity.NewChecker(log, repo, providerService, notifier, metricsService, cfg)
 
 	a := &App{
-		Config:          cfg,
-		Logger:          log,
-		DB:              dbPool,
-		Repo:            repo,
-		Retention:       retentionEngine,
-		Monitor:         monitorService,
-		BackupService:   backupService,
-		RestoreService:  restoreService,
-		AuthService:     authService,
-		ProviderService: providerService,
-		Maintenance:     maintenanceService,
-		OverdueNotifier: overdueNotifier,
-		Metrics:         metricsService,
-		InstanceLock:    instanceLock,
+		Config:           cfg,
+		Logger:           log,
+		DB:               dbPool,
+		Repo:             repo,
+		Retention:        retentionEngine,
+		Monitor:          monitorService,
+		BackupService:    backupService,
+		RestoreService:   restoreService,
+		AuthService:      authService,
+		ProviderService:  providerService,
+		Maintenance:      maintenanceService,
+		OverdueNotifier:  overdueNotifier,
+		IntegrityChecker: integrityChecker,
+		Metrics:          metricsService,
+		InstanceLock:     instanceLock,
 	}
 
 	a.logInfrastructureStatus()
@@ -135,7 +139,7 @@ func NewWithOptions(ctx context.Context, cfg config.Config, opts Options) (*App,
 		return dbPool.Ping(ctx)
 	}, func(profileID pgtype.UUID) error {
 		return a.Runner.Enqueue(profileID)
-	}, a.RestoreService.Enqueue, a.syncScheduler)
+	}, a.RestoreService.Enqueue, a.IntegrityChecker.Enqueue, a.syncScheduler)
 	a.Router = r
 
 	// Initialize metadata backup service (scheduled pg_dump of internal state).
@@ -163,6 +167,9 @@ func (a *App) Start(ctx context.Context) {
 	a.Maintenance.Start()
 	if a.OverdueNotifier != nil {
 		a.OverdueNotifier.Start(ctx)
+	}
+	if a.IntegrityChecker != nil {
+		a.IntegrityChecker.Start(ctx)
 	}
 
 	if err := a.syncScheduler(ctx); err != nil {
@@ -239,6 +246,9 @@ func (a *App) syncScheduler(ctx context.Context) error {
 // Stop halts background schedulers. It must be called before closing the
 // database pool during graceful shutdown.
 func (a *App) Stop() {
+	if a.IntegrityChecker != nil {
+		a.IntegrityChecker.Stop()
+	}
 	if a.OverdueNotifier != nil {
 		a.OverdueNotifier.Stop()
 	}

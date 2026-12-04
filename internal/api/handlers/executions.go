@@ -13,10 +13,12 @@ import (
 	"github.com/MD2SA/backup-manager/internal/repository/db"
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type ExecutionHandler struct {
-	Repo repository.Repository
+	Repo     repository.Repository
+	OnVerify func(pgtype.UUID) error
 }
 
 // List executions by profile

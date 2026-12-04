@@ -39,6 +39,7 @@ func New(
 	ready func(context.Context) error,
 	onTrigger func(pgtype.UUID) error,
 	onRestore func(context.Context, pgtype.UUID, service.RestoreOptions) (db.Restore, error),
+	onVerify func(pgtype.UUID) error,
 	onSchedulerSync func(context.Context) error,
 ) *chi.Mux {
 	r := chi.NewRouter()
@@ -65,7 +66,7 @@ func New(
 		OnTrigger:       onTrigger,
 		OnSchedulerSync: onSchedulerSync,
 	}
-	executionHandler := &handlers.ExecutionHandler{Repo: repo}
+	executionHandler := &handlers.ExecutionHandler{Repo: repo, OnVerify: onVerify}
 	providerHandler := &handlers.ProviderHandler{Repo: repo}
 	monitorHandler := &handlers.MonitorHandler{Service: monitorService, Metrics: metricsService}
 	restoreHandler := &handlers.RestoreHandler{Repo: repo, Enqueue: onRestore}
@@ -148,6 +149,8 @@ func New(
 			r.Get("/", executionHandler.GetAll)
 			r.Get("/{id}", executionHandler.Get)
 			r.Post("/{id}/pin", executionHandler.Pin)
+			r.Post("/{id}/verify", apimiddleware.Idempotency(executionHandler.Verify))
+			r.Get("/{id}/verifications", executionHandler.ListVerifications)
 			r.Get("/{id}/restores", restoreHandler.ListByExecution)
 		})
 
