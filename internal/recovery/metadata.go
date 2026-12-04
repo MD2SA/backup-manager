@@ -19,16 +19,19 @@ import (
 	"github.com/MD2SA/backup-manager/internal/storage"
 	"github.com/MD2SA/backup-manager/internal/storage/local"
 	"github.com/MD2SA/backup-manager/internal/storage/s3"
+	"github.com/MD2SA/backup-manager/internal/storage/sftp"
 )
 
 type metadataDeps struct {
 	newS3   func(context.Context, S3Options) (storage.StorageProvider, error)
+	newSFTP func(context.Context, SFTPOptions) (storage.StorageProvider, error)
 	restore func(*slog.Logger, config.Config, metarestore.Options) error
 }
 
 func defaultMetadataDeps() metadataDeps {
 	return metadataDeps{
 		newS3:   newS3Provider,
+		newSFTP: newSFTPProvider,
 		restore: metarestore.Run,
 	}
 }
@@ -78,13 +81,15 @@ func runMetadata(ctx context.Context, cfg config.Config, opts MetadataOptions, d
 		return result, nil
 	}
 
-	provider, prefixes, root, s3Source, err := metadataSource(ctx, cfg, opts, profileID, deps)
+	provider, prefixes, root, sourcePrefix, err := metadataSource(ctx, cfg, opts, profileID, deps)
 	if err != nil {
 		return MetadataResult{}, err
 	}
 
+	remote := sourcePrefix != ""
+
 	// An explicit S3 key is used as-is; no listing is needed.
-	if s3Source && opts.S3.Key != "" {
+	if opts.S3.Key != "" {
 		result := MetadataResult{
 			Source:    fmt.Sprintf("s3://%s/%s", opts.S3.Bucket, opts.S3.Key),
 			Snapshots: []string{opts.S3.Key},
@@ -125,21 +130,21 @@ func runMetadata(ctx context.Context, cfg config.Config, opts MetadataOptions, d
 		return result, nil
 	}
 	if result.Latest == "" {
-		if s3Source {
-			return result, fmt.Errorf("no metadata snapshots found under s3://%s/%s", opts.S3.Bucket, prefixes[0])
+		if remote {
+			return result, fmt.Errorf("no metadata snapshots found under %s%s", sourcePrefix, prefixes[0])
 		}
 		return result, fmt.Errorf("no metadata snapshots found under %s", root)
 	}
 
 	var snapshot string
-	if s3Source {
+	if remote {
 		downloaded, cleanup, err := downloadSnapshot(ctx, provider, result.Latest, cfg.TempDir)
 		if err != nil {
 			return result, err
 		}
 		defer cleanup()
 		snapshot = downloaded
-		result.Source = fmt.Sprintf("s3://%s/%s", opts.S3.Bucket, result.Latest)
+		result.Source = sourcePrefix + result.Latest
 	} else {
 		snapshot = filepath.Join(root, result.Latest)
 		result.Source = snapshot
@@ -165,11 +170,11 @@ func metadataSource(
 	opts MetadataOptions,
 	profileID string,
 	deps metadataDeps,
-) (storage.StorageProvider, []string, string, bool, error) {
+) (storage.StorageProvider, []string, string, string, error) {
 	if opts.S3.Bucket != "" || opts.S3.Key != "" {
 		provider, err := deps.newS3(ctx, opts.S3)
 		if err != nil {
-			return nil, nil, "", true, err
+			return nil, nil, "", "", err
 		}
 		prefix := opts.S3.Prefix
 		if prefix == "" {
@@ -178,7 +183,26 @@ func metadataSource(
 		if profileID != "" {
 			prefix = metadataPrefix(profileID)
 		}
-		return provider, []string{prefix}, "", true, nil
+		return provider, []string{prefix}, "", fmt.Sprintf("s3://%s/", opts.S3.Bucket), nil
+	}
+
+	if opts.SFTP.Host != "" {
+		provider, err := deps.newSFTP(ctx, opts.SFTP)
+		if err != nil {
+			return nil, nil, "", "", err
+		}
+		prefix := "meta/"
+		if profileID != "" {
+			prefix = metadataPrefix(profileID)
+		}
+		label := "sftp://" + opts.SFTP.Host
+		if opts.SFTP.Port > 0 {
+			label += fmt.Sprintf(":%d", opts.SFTP.Port)
+		}
+		if base := strings.Trim(opts.SFTP.BasePath, "/"); base != "" {
+			label += "/" + base
+		}
+		return provider, []string{prefix}, "", label + "/", nil
 	}
 
 	root := opts.StoragePath
@@ -186,18 +210,18 @@ func metadataSource(
 		root = cfg.StoragePath
 	}
 	if root == "" {
-		return nil, nil, "", false, fmt.Errorf("no local storage path available; pass --storage-path, --file or S3 flags")
+		return nil, nil, "", "", fmt.Errorf("no local storage path available; pass --storage-path, --file or S3 or SFTP flags")
 	}
 	provider, err := local.New(root)
 	if err != nil {
-		return nil, nil, "", false, err
+		return nil, nil, "", "", err
 	}
 
 	prefixes := []string{"meta/", "metadata/"}
 	if profileID != "" {
 		prefixes = []string{metadataPrefix(profileID), "metadata/"}
 	}
-	return provider, prefixes, root, false, nil
+	return provider, prefixes, root, "", nil
 }
 
 // FindMetadataSnapshots lists and deduplicates metadata dumps under prefixes.
@@ -280,6 +304,21 @@ func normalizeProfileID(raw string) (string, error) {
 		return "", fmt.Errorf("invalid profile ID %q", raw)
 	}
 	return pgutil.UUIDToString(parsed), nil
+}
+
+func newSFTPProvider(_ context.Context, opts SFTPOptions) (storage.StorageProvider, error) {
+	provider, err := sftp.New(sftp.Options{
+		Host:       opts.Host,
+		Port:       opts.Port,
+		User:       opts.User,
+		PrivateKey: opts.PrivateKey,
+		HostKey:    opts.HostKey,
+		BasePath:   opts.BasePath,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return provider, nil
 }
 
 func newS3Provider(ctx context.Context, opts S3Options) (storage.StorageProvider, error) {

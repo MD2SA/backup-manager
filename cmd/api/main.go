@@ -57,6 +57,8 @@ func main() {
 		runKey(os.Args[2:])
 	case "verify":
 		runVerify(os.Args[2:])
+	case "sftp-hostkey":
+		runSFTPHostKey(os.Args[2:])
 	case "version", "--version":
 		fmt.Println(version.Version)
 	case "help", "-h", "--help":
@@ -82,6 +84,7 @@ Usage:
   backup-manager user <create|list> [flags]
   backup-manager key create --email EMAIL --name NAME [flags]
   backup-manager verify [--execution ID | --profile ID --latest N] [--scratch-dsn DSN]
+  backup-manager sftp-hostkey HOST[:PORT]
   backup-manager keygen
   backup-manager version
 

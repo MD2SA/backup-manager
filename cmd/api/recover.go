@@ -68,6 +68,47 @@ func (f recoverS3Flags) options() recovery.S3Options {
 	}
 }
 
+type recoverSFTPFlags struct {
+	host     string
+	port     int
+	user     string
+	keyFile  string
+	hostKey  string
+	basePath string
+}
+
+func registerRecoverSFTPFlags(fs *flag.FlagSet, opts *recoverSFTPFlags) {
+	fs.StringVar(&opts.host, "sftp-host", "", "SFTP server containing metadata snapshots")
+	fs.IntVar(&opts.port, "sftp-port", 22, "SFTP server port")
+	fs.StringVar(&opts.user, "sftp-user", "", "SFTP user")
+	fs.StringVar(&opts.keyFile, "sftp-key-file", "", "path to the unencrypted private key for the SFTP user")
+	fs.StringVar(&opts.hostKey, "sftp-host-key", "", "pinned SFTP host key in authorized_keys format (see sftp-hostkey)")
+	fs.StringVar(&opts.basePath, "sftp-path", "", "SFTP base path that holds the storage root")
+}
+
+// options reads the private key file so the key itself never appears on the
+// command line.
+func (f recoverSFTPFlags) options() (recovery.SFTPOptions, error) {
+	if f.host == "" {
+		return recovery.SFTPOptions{}, nil
+	}
+	if f.keyFile == "" {
+		return recovery.SFTPOptions{}, fmt.Errorf("--sftp-key-file is required with --sftp-host")
+	}
+	key, err := os.ReadFile(f.keyFile)
+	if err != nil {
+		return recovery.SFTPOptions{}, fmt.Errorf("read --sftp-key-file: %w", err)
+	}
+	return recovery.SFTPOptions{
+		Host:       f.host,
+		Port:       f.port,
+		User:       f.user,
+		PrivateKey: string(key),
+		HostKey:    f.hostKey,
+		BasePath:   f.basePath,
+	}, nil
+}
+
 func recoverMetadata(args []string) {
 	fs := flag.NewFlagSet("recover metadata", flag.ExitOnError)
 	configPath := fs.String("config", "", "path to config.yaml pointing at the metadata database to restore into")
@@ -81,11 +122,17 @@ func recoverMetadata(args []string) {
 	timeout := fs.Duration("timeout", 10*time.Minute, "overall recovery timeout")
 	var s3Opts recoverS3Flags
 	registerRecoverS3Flags(fs, &s3Opts)
+	var sftpOpts recoverSFTPFlags
+	registerRecoverSFTPFlags(fs, &sftpOpts)
 	_ = fs.Parse(args)
 
 	cfg, err := config.LoadLenient(*configPath)
 	if err != nil {
 		fatal("Configuration error:\n%v", err)
+	}
+	sftpSource, err := sftpOpts.options()
+	if err != nil {
+		fatal("%v", err)
 	}
 
 	result, err := recovery.Metadata(context.Background(), cfg, recovery.MetadataOptions{
@@ -99,6 +146,7 @@ func recoverMetadata(args []string) {
 		DryRun:      *dryRun,
 		Timeout:     *timeout,
 		S3:          s3Opts.options(),
+		SFTP:        sftpSource,
 		Progressf: func(format string, args ...any) {
 			fmt.Printf(format+"\n", args...)
 		},

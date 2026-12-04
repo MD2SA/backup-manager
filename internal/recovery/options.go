@@ -15,6 +15,17 @@ type S3Options struct {
 	UseSSL    bool
 }
 
+// SFTPOptions describes an SFTP snapshot source. Recovery usually runs after
+// the metadata database was lost, so every connection detail is passed in.
+type SFTPOptions struct {
+	Host       string
+	Port       int
+	User       string
+	PrivateKey string
+	HostKey    string
+	BasePath   string
+}
+
 // MetadataOptions controls metadata recovery.
 type MetadataOptions struct {
 	// File is an explicit local snapshot. When empty, StoragePath or S3 is
@@ -38,6 +49,9 @@ type MetadataOptions struct {
 	Timeout time.Duration
 	// S3 selects S3/S3-compatible discovery when Bucket or Key is set.
 	S3 S3Options
+	// SFTP selects SFTP discovery when Host is set. It takes precedence over
+	// local storage but not over S3.
+	SFTP SFTPOptions
 	// Progressf receives high-level progress messages before restoring.
 	Progressf func(format string, args ...any)
 }
