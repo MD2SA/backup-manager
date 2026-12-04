@@ -155,6 +155,13 @@ health:
   notify_interval: "15m"
   notify_repeat: "24h"
 
+integrity:
+  enabled: true
+  interval: "24h"
+  sample_size: 3
+  recheck_after: "168h"
+  timeout: "30m"
+
 audit:
   retention_days: 90
   cleanup_schedule: "0 4 * * *"
@@ -270,6 +277,33 @@ When a profile becomes overdue, Backup Manager sends an `overdue` Discord
 notification to the profile's notification providers. The notification repeats
 at most once per `notify_repeat`; when the profile recovers, the episode is
 cleared and a future overdue state notifies again.
+
+### `integrity`
+
+Scheduled integrity checks re-download stored backup copies, decrypt them and
+compare the SHA-256 recorded at backup time. This detects bit rot, truncated
+uploads and objects deleted outside Backup Manager.
+
+| Field | Default | Description |
+|---|---|---|
+| `enabled` | `true` | Run periodic integrity checks. Manual checks through the API remain available when disabled. |
+| `interval` | `24h` | How often a scheduled pass runs. |
+| `sample_size` | `3` | Maximum executions with due copies checked per enabled profile, per pass, newest first. |
+| `recheck_after` | `168h` | A copy becomes due again when its last successful check is older than this. Failed copies are retried on the next pass. Use `0` to always re-check. |
+| `timeout` | `30m` | Maximum duration of one copy check (download, decrypt and hash). |
+
+Each check downloads the full artifact, so a large `sample_size` or a short
+`interval` increases storage egress cost. Checks run one at a time. Encrypted
+profiles need the Age private key or passphrase available to the server.
+Executions without a recorded checksum (legacy), copies pruned while the check
+runs, and encrypted artifacts without an available decryption key are reported
+as `skipped` instead of failing. When a copy starts failing, the profile's
+notification providers receive a `verification_failed` event; repeated
+failures of the same copy do not send duplicate notifications.
+
+Because candidates are selected newest-first among due copies, new backups are
+verified promptly and older retained backups are re-checked as
+`recheck_after` elapses.
 
 ### `audit`
 

@@ -49,6 +49,8 @@ Important series:
 - `backup_manager_scheduler_jobs`
 - `backup_manager_active_profiles`
 - `backup_manager_overdue_profiles`
+- `backup_manager_integrity_checks_total{status}`
+- `backup_manager_last_integrity_check_timestamp_seconds`
 - `backup_manager_auth_failures_total`
 - `backup_manager_http_requests_total{method,route,status}`
 - `backup_manager_audit_deleted_total`
@@ -73,6 +75,11 @@ groups:
 
       - alert: BackupManagerRestoreFailed
         expr: increase(backup_manager_restores_total{status="failed"}[1h]) > 0
+        for: 5m
+        labels: { severity: critical }
+
+      - alert: BackupManagerIntegrityCheckFailed
+        expr: increase(backup_manager_integrity_checks_total{status="failed"}[24h]) > 0
         for: 5m
         labels: { severity: critical }
 
@@ -108,6 +115,35 @@ The cleanup runs once at startup and then on the cron. Set
   `pg_dump`/`pg_restore` from blocking the serial queue forever.
 - Overdue profiles trigger a Discord notification every `health.notify_interval`,
   repeated at most once per `health.notify_repeat`.
+
+### Integrity checks
+
+Stored copies are re-downloaded, decrypted and hashed on the `integrity`
+schedule. A failing copy means the object changed or disappeared after upload:
+
+```bash
+# Show recorded results for one execution
+curl -H "X-API-Key: $KEY" \
+  http://localhost:8080/api/v1/executions/<id>/verifications
+
+# Run an immediate check
+curl -X POST -H "X-API-Key: $KEY" \
+  http://localhost:8080/api/v1/executions/<id>/verify
+```
+
+If a check fails:
+
+1. Check the storage provider for the object and recent lifecycle/deletion
+   rules.
+2. Verify the copy again to rule out a transient download error.
+3. Restore from a different stored copy if one exists, or from an older
+   retained backup.
+4. Treat the affected execution as untrustworthy until a restore drill
+   succeeds.
+
+Scheduled checks download full artifacts, so a large `integrity.sample_size`
+increases S3 egress. Executions without a recorded checksum are reported as
+`skipped`, not `failed`.
 
 ### Verify and restore drills
 

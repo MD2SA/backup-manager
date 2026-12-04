@@ -39,6 +39,7 @@ Configuration is deliberately outside the runtime database:
 9.  **Recovery (`internal/recovery`)**: metadata snapshot discovery and restore, execution resolution, artifact selection and data restore.
 10. **Maintenance (`internal/maintenance`, `internal/selfbackup`)**: audit retention and local metadata self-backup.
 11. **Observability (`internal/metrics`, `internal/monitor`)**: Prometheus metrics, health summary and overdue detection. Overdue profiles notify their Discord providers at a configurable interval.
+12. **Integrity checks (`internal/integrity`)**: a serial worker re-downloads due stored copies, decrypts them, verifies the recorded SHA-256 and records the result per storage provider. Manual checks are queued through the API.
 
 ## System Components & Relationships
 
@@ -133,7 +134,7 @@ decryption and apply, while the parent context remains available for the final
 status update and notifications.
 
 ### 4. Notification
-At the start, success, or failure of the pipeline, the service iterates through all linked notification providers to broadcast the status. A separate overdue worker notifies when a profile stops producing successful backups, with per-episode deduplication.
+At the start, success, or failure of the pipeline, the service iterates through all linked notification providers to broadcast the status. A separate overdue worker notifies when a profile stops producing successful backups, with per-episode deduplication. Integrity checks notify on the transition into a failed state so a persistently corrupt copy does not page on every pass.
 
 ### 5. Recovery
 `internal/recovery` is shared by `verify`, `recover metadata` and `recover data`.

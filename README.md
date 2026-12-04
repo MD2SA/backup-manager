@@ -22,7 +22,8 @@ state.
 ## Why Backup Manager
 
 - **Verified backups, not just files.** Every dump is checked for archive
-  integrity and a SHA-256 checksum before it is uploaded.
+  integrity and a SHA-256 checksum before it is uploaded, and stored copies are
+  re-checked on a schedule to catch bit rot or deleted objects.
 - **Recovery is a first-class feature.** Metadata and data can be recovered
   from local storage, S3 or a single artifact, with dry-run and verify-only
   modes.
@@ -155,7 +156,7 @@ restores share a target database gate and never overlap.
 | Retention | GFS hourly/daily/weekly/monthly/yearly, pinned backups, per-provider cleanup |
 | Restore | asynchronous jobs, checksum verification, empty-target preflight, logs and history |
 | Recovery | `verify`, `recover metadata`, `recover data`, local/S3 discovery and artifact-only recovery |
-| Operations | overdue detection, Discord alerts, Prometheus metrics, audit log, version endpoint |
+| Operations | scheduled integrity checks, overdue detection, Discord alerts, Prometheus metrics, audit log, version endpoint |
 | Security | API keys, rate limiting, CORS, trusted proxies, request IDs, production config gate |
 | Reliability | single-instance advisory lock, operation timeouts, interrupted-job reconciliation |
 

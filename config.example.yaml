@@ -79,6 +79,16 @@ health:
   notify_interval: "15m"
   notify_repeat: "24h"
 
+integrity:
+  # Re-download stored copies and verify their SHA-256.
+  # Each check downloads the full artifact, so tune sample_size and interval
+  # for your storage egress budget.
+  enabled: true
+  interval: "24h"
+  sample_size: 3
+  recheck_after: "168h"
+  timeout: "30m"
+
 audit:
   retention_days: 90
   cleanup_schedule: "0 4 * * *"

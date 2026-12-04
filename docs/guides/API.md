@@ -39,6 +39,56 @@ policy. Triggered backups are queued and executed serially.`
 *   `POST /executions/{id}/restore`: Enqueue an asynchronous restore (see below).
 *   `GET /executions/{id}/restores`: Restore history for an execution.
 *   `POST /executions/{id}/pin`: Pin an execution to prevent automatic cleanup (if retention supports it).
+*   `POST /executions/{id}/verify`: Queue an on-demand integrity check for every stored copy.
+*   `GET /executions/{id}/verifications`: Latest integrity check result per stored copy.
+
+### Integrity checks
+
+Backup Manager re-downloads stored copies on a schedule (see the `integrity`
+configuration block), decrypts them and compares the recorded SHA-256. Checks
+can also be requested explicitly:
+
+```http
+POST /api/v1/executions/{id}/verify
+X-Idempotency-Key: optional-key
+```
+
+The request returns `202 Accepted` immediately:
+
+```json
+{
+  "execution_id": "5f0c...",
+  "status": "queued"
+}
+```
+
+Only successful executions with at least one stored copy can be queued; other
+states return `409`. Poll the results:
+
+```http
+GET /api/v1/executions/{id}/verifications
+```
+
+```json
+{
+  "items": [
+    {
+      "execution_id": "5f0c...",
+      "provider_id": "9a12...",
+      "status": "ok",
+      "checksum_verified": true,
+      "checked_at": "2026-12-04T10:00:00Z",
+      "duration": "2.4s"
+    }
+  ]
+}
+```
+
+`status` is `ok`, `failed` or `skipped`. `skipped` means the execution has no
+recorded checksum (legacy), the artifact was pruned while the check ran, or an
+encrypted artifact could not be decrypted because no key is configured.
+A failed check notifies the profile's notification providers with a
+`verification_failed` event.
 
 ### Restores
 *   `GET /restores`: List all restore jobs.
@@ -157,6 +207,8 @@ Useful series include:
 * `backup_manager_scheduler_jobs`
 * `backup_manager_active_profiles`
 * `backup_manager_overdue_profiles`
+* `backup_manager_integrity_checks_total{status}`
+* `backup_manager_last_integrity_check_timestamp_seconds`
 * `backup_manager_auth_failures_total`
 * `backup_manager_http_requests_total{method,route,status}`
 
@@ -197,10 +249,11 @@ list returns `400`.
 
 ### Idempotency
 
-`POST /profiles/{id}/run` and `POST /executions/{id}/restore` accept an optional
-`X-Idempotency-Key` header. Replaying the same method + path + authenticated
-user + key within 24 hours returns the original response without re-triggering
-the operation. Keys are scoped per user.
+`POST /profiles/{id}/run`, `POST /executions/{id}/restore` and
+`POST /executions/{id}/verify` accept an optional `X-Idempotency-Key` header.
+Replaying the same method + path + authenticated user + key within 24 hours
+returns the original response without re-triggering the operation. Keys are
+scoped per user.
 
 ### Request Correlation
 

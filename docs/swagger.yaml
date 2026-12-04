@@ -489,6 +489,37 @@ definitions:
       updated_at:
         type: string
     type: object
+  github_com_MD2SA_backup-manager_internal_api_dto.VerificationListResponse:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/github_com_MD2SA_backup-manager_internal_api_dto.VerificationResponse'
+        type: array
+    type: object
+  github_com_MD2SA_backup-manager_internal_api_dto.VerificationQueuedResponse:
+    properties:
+      execution_id:
+        type: string
+      status:
+        type: string
+    type: object
+  github_com_MD2SA_backup-manager_internal_api_dto.VerificationResponse:
+    properties:
+      checked_at:
+        type: string
+      checksum_verified:
+        type: boolean
+      duration:
+        type: string
+      error_message:
+        type: string
+      execution_id:
+        type: string
+      provider_id:
+        type: string
+      status:
+        type: string
+    type: object
   github_com_MD2SA_backup-manager_internal_api_dto.VersionResponse:
     properties:
       commit:
@@ -867,6 +898,76 @@ paths:
       summary: List restores for a backup execution
       tags:
       - restores
+  /executions/{id}/verifications:
+    get:
+      description: |-
+        Returns the latest integrity check result for every stored copy of the execution.
+        Status can be: ok, failed, skipped. Skipped means there was nothing to compare (legacy execution without checksum), the artifact was removed by retention, or no decryption key is configured.
+      parameters:
+      - description: Execution ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_MD2SA_backup-manager_internal_api_dto.VerificationListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse'
+      summary: List integrity check results for an execution
+      tags:
+      - executions
+  /executions/{id}/verify:
+    post:
+      description: |-
+        Downloads, decrypts and re-checks the SHA-256 of every stored copy of a successful execution.
+        The check runs asynchronously; poll GET /executions/{id}/verifications for the result.
+      parameters:
+      - description: Execution ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_MD2SA_backup-manager_internal_api_dto.VerificationQueuedResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse'
+      summary: Queue an integrity check for a stored backup
+      tags:
+      - executions
   /health/summary:
     get:
       description: Get an aggregated view of system health, storage usage, and active
@@ -1481,7 +1582,7 @@ paths:
         Get a list of all configured storage providers.
         The 'config' field varies by 'type':
         - 'local': Use {"path": "/tmp/backups"} to define the base directory on the server.
-        - 's3': Use {"region": "us-east-1", "bucket": "my-backups", "access_key": "...", "secret_key": "..."} for AWS S3 compatible storage.
+        - 's3': Use {"region": "us-east-1", "bucket": "my-backups", "access_key": "...", "secret_key": "...", "endpoint": "https://minio:9000", "force_path_style": true, "use_ssl": true} for AWS S3 or compatible storage.
       parameters:
       - description: Page size (default 50, max 200)
         in: query
@@ -1568,7 +1669,7 @@ paths:
         Update a storage provider's configuration by ID.
         Ensure the 'config' object matches the 'type':
         - 'local': {"path": "/tmp/backups"}
-        - 's3': {"region": "us-east-1", "bucket": "my-backups", "access_key": "...", "secret_key": "..."}
+        - 's3': {"region": "us-east-1", "bucket": "my-backups", "access_key": "...", "secret_key": "...", "endpoint": "https://minio:9000", "force_path_style": true, "use_ssl": true}
       parameters:
       - description: Provider ID
         in: path

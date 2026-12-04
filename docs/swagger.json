@@ -458,6 +458,106 @@
                 }
             }
         },
+        "/executions/{id}/verifications": {
+            "get": {
+                "description": "Returns the latest integrity check result for every stored copy of the execution.\nStatus can be: ok, failed, skipped. Skipped means there was nothing to compare (legacy execution without checksum), the artifact was removed by retention, or no decryption key is configured.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "executions"
+                ],
+                "summary": "List integrity check results for an execution",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Execution ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_MD2SA_backup-manager_internal_api_dto.VerificationListResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/executions/{id}/verify": {
+            "post": {
+                "description": "Downloads, decrypts and re-checks the SHA-256 of every stored copy of a successful execution.\nThe check runs asynchronously; poll GET /executions/{id}/verifications for the result.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "executions"
+                ],
+                "summary": "Queue an integrity check for a stored backup",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Execution ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_MD2SA_backup-manager_internal_api_dto.VerificationQueuedResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_MD2SA_backup-manager_internal_pkg_apiutil.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/health/summary": {
             "get": {
                 "description": "Get an aggregated view of system health, storage usage, and active profiles",
@@ -1318,7 +1418,7 @@
         },
         "/storage-providers": {
             "get": {
-                "description": "Get a list of all configured storage providers.\nThe 'config' field varies by 'type':\n- 'local': Use {\"path\": \"/tmp/backups\"} to define the base directory on the server.\n- 's3': Use {\"region\": \"us-east-1\", \"bucket\": \"my-backups\", \"access_key\": \"...\", \"secret_key\": \"...\"} for AWS S3 compatible storage.",
+                "description": "Get a list of all configured storage providers.\nThe 'config' field varies by 'type':\n- 'local': Use {\"path\": \"/tmp/backups\"} to define the base directory on the server.\n- 's3': Use {\"region\": \"us-east-1\", \"bucket\": \"my-backups\", \"access_key\": \"...\", \"secret_key\": \"...\", \"endpoint\": \"https://minio:9000\", \"force_path_style\": true, \"use_ssl\": true} for AWS S3 or compatible storage.",
                 "produces": [
                     "application/json"
                 ],
@@ -1408,7 +1508,7 @@
         },
         "/storage-providers/{id}": {
             "put": {
-                "description": "Update a storage provider's configuration by ID.\nEnsure the 'config' object matches the 'type':\n- 'local': {\"path\": \"/tmp/backups\"}\n- 's3': {\"region\": \"us-east-1\", \"bucket\": \"my-backups\", \"access_key\": \"...\", \"secret_key\": \"...\"}",
+                "description": "Update a storage provider's configuration by ID.\nEnsure the 'config' object matches the 'type':\n- 'local': {\"path\": \"/tmp/backups\"}\n- 's3': {\"region\": \"us-east-1\", \"bucket\": \"my-backups\", \"access_key\": \"...\", \"secret_key\": \"...\", \"endpoint\": \"https://minio:9000\", \"force_path_style\": true, \"use_ssl\": true}",
                 "consumes": [
                     "application/json"
                 ],
@@ -2492,6 +2592,54 @@
                     "type": "string"
                 },
                 "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_MD2SA_backup-manager_internal_api_dto.VerificationListResponse": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_MD2SA_backup-manager_internal_api_dto.VerificationResponse"
+                    }
+                }
+            }
+        },
+        "github_com_MD2SA_backup-manager_internal_api_dto.VerificationQueuedResponse": {
+            "type": "object",
+            "properties": {
+                "execution_id": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_MD2SA_backup-manager_internal_api_dto.VerificationResponse": {
+            "type": "object",
+            "properties": {
+                "checked_at": {
+                    "type": "string"
+                },
+                "checksum_verified": {
+                    "type": "boolean"
+                },
+                "duration": {
+                    "type": "string"
+                },
+                "error_message": {
+                    "type": "string"
+                },
+                "execution_id": {
+                    "type": "string"
+                },
+                "provider_id": {
+                    "type": "string"
+                },
+                "status": {
                     "type": "string"
                 }
             }

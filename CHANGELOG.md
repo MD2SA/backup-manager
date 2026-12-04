@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Scheduled integrity checks:** stored backup copies are re-downloaded,
+  decrypted and verified against their recorded SHA-256 on the `integrity`
+  schedule (newest due copies per enabled profile, bounded by a sample size and
+  re-check window). Results are exposed through `GET /executions/{id}/verifications` and
+  `POST /executions/{id}/verify`, exported as Prometheus metrics, and a new
+  `verification_failed` notification is sent when a copy starts failing.
+
 ## [1.0.1] - 2026-11-11
 
 ### Security

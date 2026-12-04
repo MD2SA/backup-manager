@@ -20,7 +20,9 @@ This runs `go test ./...`, including:
 - encryption/decryption;
 - metadata snapshot selection and multi-passphrase decryption;
 - S3 provider behaviour against an `httptest` server;
-- the `internal/recovery` unit tests.
+- the `internal/recovery` unit tests;
+- integrity checks: checksum match/mismatch, missing copies, retention races,
+  legacy executions and encrypted artifacts.
 
 Run with the race detector:
 
@@ -44,6 +46,7 @@ The test suite includes:
 - restore and artifact integration;
 - authentication integration;
 - pagination integration;
+- integrity-check candidate selection and per-provider results;
 - the single-instance advisory lock;
 - the full recovery contract in `internal/recovery`:
   1. seed a target database with tables, indexes, foreign keys and sequences;

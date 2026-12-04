@@ -37,6 +37,15 @@ groups:
           summary: "Restore falhado nos últimos 60 minutos"
           description: "Inspeciona GET /api/v1/restores/{id} antes de tentar novamente."
 
+      - alert: BackupManagerIntegrityCheckFailed
+        expr: increase(backup_manager_integrity_checks_total{status="failed"}[24h]) > 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Cópia de backup falhou na verificação de integridade"
+          description: "Um artefato armazenado não corresponde ao checksum. Consulta GET /api/v1/executions/{id}/verifications e restaura a partir de outra cópia."
+
       - alert: BackupManagerAuthFailures
         expr: increase(backup_manager_auth_failures_total[5m]) > 20
         for: 5m
