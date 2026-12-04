@@ -20,6 +20,10 @@ type Metrics struct {
 	RestoresTotal   *prometheus.CounterVec
 	RestoreDuration prometheus.Histogram
 
+	DrillsTotal      *prometheus.CounterVec
+	DrillDuration    prometheus.Histogram
+	DrillLastSuccess *prometheus.GaugeVec
+
 	QueueDepth      prometheus.Gauge
 	SchedulerJobs   prometheus.Gauge
 	ActiveProfiles  prometheus.Gauge
@@ -77,6 +81,25 @@ func New() *Metrics {
 		Buckets:   restoreBuckets,
 	})
 
+	m.DrillsTotal = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Namespace: "backup_manager",
+		Name:      "restore_drills_total",
+		Help:      "Total restore drills by profile and status.",
+	}, []string{"profile_id", "status"})
+
+	m.DrillDuration = prometheus.NewHistogram(prometheus.HistogramOpts{
+		Namespace: "backup_manager",
+		Name:      "restore_drill_duration_seconds",
+		Help:      "Restore drill duration in seconds.",
+		Buckets:   restoreBuckets,
+	})
+
+	m.DrillLastSuccess = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Namespace: "backup_manager",
+		Name:      "restore_drill_last_success_timestamp_seconds",
+		Help:      "Unix timestamp of the last passing restore drill per profile.",
+	}, []string{"profile_id"})
+
 	m.QueueDepth = prometheus.NewGauge(prometheus.GaugeOpts{
 		Namespace: "backup_manager",
 		Name:      "queue_depth",
@@ -126,6 +149,7 @@ func New() *Metrics {
 	registry.MustRegister(
 		m.BackupsTotal, m.BackupDuration, m.BackupBytes, m.LastSuccess,
 		m.RestoresTotal, m.RestoreDuration,
+		m.DrillsTotal, m.DrillDuration, m.DrillLastSuccess,
 		m.QueueDepth, m.SchedulerJobs, m.ActiveProfiles, m.OverdueProfiles,
 		m.AuthFailures, m.HTTPRequests, m.HTTPDuration, m.AuditDeleted,
 		collectors.NewGoCollector(),
