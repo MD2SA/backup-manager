@@ -4,7 +4,7 @@
 # build an image with a different client version, for example:
 #   docker build --build-arg RUNTIME_IMAGE=alpine:3.21 ...
 ARG RUNTIME_IMAGE=alpine:3.24
-ARG GO_IMAGE=golang:1.26.11-alpine
+ARG GO_IMAGE=golang:1.26.12-alpine
 
 FROM ${GO_IMAGE} AS builder
 
@@ -54,8 +54,8 @@ RUN apk upgrade --no-cache && \
     tzdata \
     su-exec \
     shadow && \
-    addgroup -S -g 101 appgroup && \
-    adduser -S -u 100 -G appgroup appuser && \
+    addgroup -S appgroup && \
+    adduser -S -G appgroup appuser && \
     mkdir -p /backups /etc/backup-manager && \
     chown -R appuser:appgroup /backups /etc/backup-manager
 
