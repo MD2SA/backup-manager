@@ -102,8 +102,8 @@ lint: $(GOLANGCI_LINT)
 
 swagger: $(SWAG)
 	# swag v1.16.6 cannot parse Go 1.27's standard library; use the project's
-	# Go 1.26 toolchain to regenerate docs if your local Go is newer.
-	GOTOOLCHAIN=go1.26.5 go run github.com/swaggo/swag/cmd/swag@v1.16.6 init -g cmd/api/main.go -o docs --parseDependency --parseInternal
+	# Go toolchain from go.mod to regenerate docs if your local Go is newer.
+	GOTOOLCHAIN=go$(shell go list -m -f '{{.GoVersion}}') go run github.com/swaggo/swag/cmd/swag@v1.16.6 init -g cmd/api/main.go -o docs --parseDependency --parseInternal
 
 sqlc: $(SQLC)
 	$(SQLC) generate
