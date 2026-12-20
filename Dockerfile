@@ -4,7 +4,7 @@
 # build an image with a different client version, for example:
 #   docker build --build-arg RUNTIME_IMAGE=alpine:3.21 ...
 ARG RUNTIME_IMAGE=alpine:3.24
-ARG GO_IMAGE=golang:1.26.11-alpine
+ARG GO_IMAGE=golang:1.26.12-alpine
 
 FROM ${GO_IMAGE} AS builder
 
