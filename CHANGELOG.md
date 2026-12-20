@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-20
+
+### Fixed
+- **Swagger generation:** `make swagger` now derives the Go toolchain from
+  `go.mod` instead of pinning Go 1.26.5, which no longer matched the project's
+  Go 1.26.11 requirement.
+
 ## [1.0.1] - 2026-11-11
 
 ### Security
