@@ -54,8 +54,8 @@ RUN apk upgrade --no-cache && \
     tzdata \
     su-exec \
     shadow && \
-    addgroup -S -g 101 appgroup && \
-    adduser -S -u 100 -G appgroup appuser && \
+    addgroup -S appgroup && \
+    adduser -S -G appgroup appuser && \
     mkdir -p /backups /etc/backup-manager && \
     chown -R appuser:appgroup /backups /etc/backup-manager
 
